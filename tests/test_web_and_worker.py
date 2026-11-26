@@ -1,0 +1,96 @@
+import dataclasses
+
+import pytest
+from conftest import TODAY, day, make_workbook
+from fastapi.testclient import TestClient
+
+from overload import worker
+from overload.config import POISON_QUEUE, RAW_CONTAINER, REPORTS_CONTAINER
+from overload.storage import LocalStorage
+from overload.web import create_app
+
+
+@pytest.fixture
+def storage(settings):
+    return LocalStorage(settings)
+
+
+@pytest.fixture
+def with_sheet(settings, workbook, monkeypatch):
+    monkeypatch.setattr(worker, "download_sheet", lambda url: workbook)
+    return dataclasses.replace(settings, sheet_url="https://example.test/sheet.xlsx")
+
+
+def test_health(settings, storage):
+    assert TestClient(create_app(settings, storage)).get("/health").json() == {"status": "ok"}
+
+
+def test_dashboard_before_first_sync(settings, storage):
+    assert "No data yet" in TestClient(create_app(settings, storage)).get("/").text
+
+
+def test_sync_button_queue_worker_dashboard(with_sheet, storage):
+    client = TestClient(create_app(with_sheet, storage))
+    assert client.post("/sync", follow_redirects=False).status_code == 303
+    assert worker.drain(with_sheet, storage, TODAY)
+
+    page = client.get("/").text
+    assert "Next session" in page and "Bench" in page and "BW + 5 kg" in page
+    assert len(client.get("/api/sets", params={"week": 3}).json()) == 3
+    assert storage.get_blob(REPORTS_CONTAINER, "weekly/week-03.md")
+    assert list((storage.root / RAW_CONTAINER).rglob("*.xlsx"))  # raw snapshot kept
+
+
+def test_deleted_set_disappears_from_table(with_sheet, storage, workbook, monkeypatch):
+    worker.sync(with_sheet, storage, TODAY)
+    assert len(storage.query("sets", "week-01")) == 5
+    monkeypatch.setattr(worker, "download_sheet", lambda url: make_workbook([[day(1), 1, 1, "Bench", 1, 8, 60]]))
+    worker.sync(with_sheet, storage, TODAY)
+    assert len(storage.query("sets", "week-01")) == 1
+
+
+def test_token_protects_sync(settings, storage):
+    client = TestClient(create_app(dataclasses.replace(settings, admin_token="s3cret"), storage))
+    assert client.post("/sync", data={"token": "wrong"}).status_code == 403
+    assert client.post("/sync", data={"token": "s3cret"}, follow_redirects=False).status_code == 303
+
+
+def test_failed_sync_keeps_request_then_parks_it(settings, storage, monkeypatch):
+    storage.send_message("sync")
+    assert not worker.drain(settings, storage)  # no SHEET_URL -> fails
+    assert [m[0] for m in storage.receive_messages()] == ["sync"]  # ...and the request is still queued
+    monkeypatch.setattr(storage, "receive_messages", lambda: iter([("sync", 6, lambda: None)]))
+    assert worker.drain(settings, storage)
+    assert (storage.root / "queues" / f"{POISON_QUEUE}.jsonl").exists()
+
+
+def test_download_requires_https():
+    with pytest.raises(ValueError):
+        worker.download_sheet("http://example.test/sheet.xlsx")
+
+
+def test_published_web_page_link_is_turned_into_xlsx_link():
+    page = "https://docs.google.com/spreadsheets/d/e/2PACX-abc/pubhtml"
+    assert worker.sheet_download_url(page) == "https://docs.google.com/spreadsheets/d/e/2PACX-abc/pub?output=xlsx"
+    xlsx = "https://docs.google.com/spreadsheets/d/e/2PACX-abc/pub?output=xlsx"
+    assert worker.sheet_download_url(xlsx) == xlsx
+
+
+def test_html_instead_of_xlsx_gives_a_clear_error(monkeypatch):
+    class Page:
+        def read(self, n):
+            return b"<html>Sign in</html>"
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    class Opener:
+        def open(self, url, timeout):
+            return Page()
+
+    monkeypatch.setattr(worker.urllib.request, "build_opener", lambda *handlers: Opener())
+    with pytest.raises(ValueError, match="Publish to web"):
+        worker.download_sheet("https://docs.google.com/spreadsheets/d/e/x/pub?output=xlsx")
