@@ -1,0 +1,43 @@
+[project]
+name = "overload-coach"
+version = "0.1.0"
+description = "Progressive-overload gym tracker: web dashboard + background analysis worker on Azure"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi==0.118.*",
+  "uvicorn[standard]==0.37.*",
+  "jinja2==3.1.*",
+  "python-multipart==0.0.*",
+  "openpyxl==3.1.*",
+  "azure-identity==1.25.*",
+  "azure-storage-blob==12.26.*",
+  "azure-storage-queue==12.13.*",
+  "azure-data-tables==12.7.*",
+  "azure-monitor-opentelemetry==1.8.*",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==8.*", "httpx==0.28.*", "ruff==0.13.*"]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+overload = ["templates/*.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S"]
+ignore = ["S101", "B008"]  # B008: FastAPI declares File()/Form() in defaults
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]
