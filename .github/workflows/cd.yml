@@ -1,0 +1,60 @@
+name: CD
+
+# Builds the image in GitHub Actions (ACR Tasks is blocked on Azure for Students),
+# pushes it to Azure Container Registry, and points the web app and worker jobs at it.
+# Authentication is OIDC (federated credential): there is no Azure secret in GitHub.
+# Values come from repository *variables* (Settings > Secrets and variables > Variables),
+# all of them printed by `terraform output` in the infrastructure repository.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency: deploy-prod
+
+jobs:
+  deploy:
+    if: vars.ACR_NAME != ''
+    runs-on: ubuntu-latest
+    environment: prod
+    env:
+      IMAGE: ${{ vars.ACR_NAME }}.azurecr.io/overload-coach:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Build and push
+        run: |
+          az acr login --name "${{ vars.ACR_NAME }}"
+          docker build -t "$IMAGE" .
+          docker push "$IMAGE"
+
+      - name: Deploy web app
+        run: |
+          az webapp config container set \
+            --resource-group "${{ vars.RESOURCE_GROUP }}" \
+            --name "${{ vars.WEBAPP_NAME }}" \
+            --container-image-name "$IMAGE"
+
+      - name: Deploy worker jobs
+        if: vars.WORKER_JOBS != ''
+        run: |
+          for job in ${{ vars.WORKER_JOBS }}; do
+            az containerapp job update --resource-group "${{ vars.RESOURCE_GROUP }}" --name "$job" --image "$IMAGE"
+          done
+
+      - name: Check the site answers
+        run: |
+          url="https://$(az webapp show -g '${{ vars.RESOURCE_GROUP }}' -n '${{ vars.WEBAPP_NAME }}' --query defaultHostName -o tsv)/health"
+          for i in $(seq 1 30); do curl -fs "$url" && exit 0; sleep 10; done
+          exit 1
