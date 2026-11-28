@@ -84,3 +84,45 @@ def test_real_sample_workbook():
     assert [s.reps for s in wb.sets if s.exercise == "Pec deck" and s.week == 3] == [11, 11, 13]
     assert {s.weight_kg for s in wb.sets if s.exercise == "Pec deck" and s.week == 4} == {61.5}
     assert wb.warnings == []  # the 96 planned week-8 rows (no reps yet) are skipped silently
+
+
+def _with(log_rows, edit=None, **tabs) -> bytes:
+    """make_workbook, then an optional change to the openpyxl workbook (add or remove tabs)."""
+    data = make_workbook(log_rows, **tabs)
+    if edit is None:
+        return data
+    wb = openpyxl.load_workbook(io.BytesIO(data))
+    edit(wb)
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def test_rpe_out_of_range_is_dropped_but_the_set_is_kept():
+    wb = read_workbook(make_workbook([[day(1), 1, 1, "Bench", 1, 8, 60, 55]]))
+    assert len(wb.sets) == 1 and wb.sets[0].rpe is None
+    assert "rpe must be between 1 and 10" in wb.warnings[0]
+
+
+def test_missing_program_and_exercises_tabs_are_reported():
+    def drop(wb):
+        wb.remove(wb["Program"])
+        wb.remove(wb["Exercises"])
+    wb = read_workbook(_with([[day(1), 1, 1, "Bench", 1, 8, 60]], drop))
+    assert len(wb.sets) == 1
+    assert any("no Program tab" in w for w in wb.warnings) and any("no Exercises tab" in w for w in wb.warnings)
+
+
+def test_live_tab():
+    def live(colour, message):
+        def edit(wb):
+            ws = wb.create_sheet("Live")
+            ws["A1"], ws["B1"], ws["A2"], ws["B2"] = "colour", colour, "message", message
+        return edit
+    row = [[day(1), 1, 1, "Bench", 1, 8, 60]]
+    assert read_workbook(make_workbook(row)).live is None  # the tab is optional
+    ok = read_workbook(_with(row, live("Blue ", "hello from the gym")))
+    assert (ok.live.colour, ok.live.message, ok.warnings) == ("blue", "hello from the gym", [])
+    bad = read_workbook(_with(row, live("<script>", "x" * 500)))
+    assert bad.live.colour is None and len(bad.live.message) == 140
+    assert "Live tab: colour '<script>' is not one of" in bad.warnings[0]

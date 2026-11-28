@@ -167,9 +167,12 @@ def advice(last_sets: list[SetEntry], last_target: Target | None, target: Target
 
 
 def next_session(wb: Workbook, program_start: dt.date, loads: Loads) -> dict | None:
-    """The first planned session with nothing logged yet, with targets and advice."""
+    """The first planned session after the last one logged, with targets and advice.
+    A skipped session is not asked for again once a later one is logged."""
     done = {(s.week, s.day) for s in wb.sets}
-    upcoming = next((wd for wd in sorted({(t.week, t.day) for t in wb.targets}) if wd not in done), None)
+    last = max(done, default=None)
+    planned = sorted({(t.week, t.day) for t in wb.targets})
+    upcoming = next((wd for wd in planned if wd not in done and (last is None or wd > last)), None)
     if upcoming is None:
         return None
     targets_by = {(t.week, t.exercise): t for t in wb.targets}
@@ -223,6 +226,7 @@ def summarize(wb: Workbook, program_start: dt.date, today: dt.date, bodyweight_k
         "volume": volume,
         "next_session": next_session(wb, program_start, loads),
         "warnings": data_warnings(wb, program_start),
+        "live": {"colour": wb.live.colour, "message": wb.live.message} if wb.live else None,
     }
 
 

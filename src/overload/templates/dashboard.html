@@ -40,6 +40,11 @@
   input, button { font:inherit; padding:6px 10px; border-radius:6px; border:1px solid var(--line); background:var(--card); color:var(--ink); }
   button { background:var(--accent); border-color:var(--accent); color:#fff; cursor:pointer; }
   .flash { background:var(--card); border-left:3px solid var(--accent); padding:10px 14px; margin-bottom:16px; }
+  .live { display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; color:#fff; background:#6b7280;
+          border-radius:10px; padding:14px 18px; margin-bottom:16px; font-size:17px; }
+  .live small { opacity:.85; font-size:13px; align-self:center; }
+  .live-blue { background:#2563eb; } .live-green { background:#15803d; } .live-orange { background:#c2410c; }
+  .live-red { background:#b91c1c; } .live-purple { background:#7e22ce; }
 </style>
 </head>
 <body>
@@ -58,6 +63,13 @@
   </header>
 
   {% if msg %}<div class="flash">{{ msg }}</div>{% endif %}
+
+  {% if s and s.live %}
+  <div class="live live-{{ s.live.colour or 'none' }}">
+    <span>{{ s.live.message or "Live tab: type a message in cell B2" }}</span>
+    <small>from the Live tab · picked up {{ s.live.changed_at[:16].replace("T", " ") }} UTC</small>
+  </div>
+  {% endif %}
 
   {% if s and s.warnings %}
   <div class="card" style="margin-bottom:16px;border-left:3px solid var(--warn)">

@@ -136,3 +136,27 @@ def test_html_instead_of_xlsx_gives_a_clear_error(monkeypatch):
     monkeypatch.setattr(worker.urllib.request, "build_opener", lambda *handlers: Opener())
     with pytest.raises(ValueError, match="Publish to web"):
         worker.download_sheet("https://docs.google.com/spreadsheets/d/e/x/pub?output=xlsx")
+
+
+def test_live_tab_change_time_is_kept_until_the_value_changes(settings, storage):
+    import io
+    import json
+
+    import openpyxl
+
+    def sheet(colour, message):
+        wb = openpyxl.load_workbook(io.BytesIO(make_workbook([[day(1), 1, 1, "Bench", 1, 8, 60]])))
+        ws = wb.create_sheet("Live")
+        ws["B1"], ws["B2"] = colour, message
+        buf = io.BytesIO()
+        wb.save(buf)
+        return buf.getvalue()
+
+    first = worker.process(sheet("green", "hi"), settings, storage, today=TODAY)["live"]
+    again = worker.process(sheet("green", "hi"), settings, storage, today=TODAY)["live"]
+    assert again["changed_at"] == first["changed_at"]
+    changed = worker.process(sheet("red", "hi"), settings, storage, today=TODAY)["live"]
+    assert changed["colour"] == "red"
+    assert json.loads(storage.get_blob(REPORTS_CONTAINER, "latest.json"))["live"] == changed
+    page = TestClient(create_app(settings, storage)).get("/").text
+    assert 'class="live live-red"' in page and "hi" in page
