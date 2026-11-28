@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: prod
     env:
-      IMAGE: ${{ vars.ACR_NAME }}.azurecr.io/overload-coach:${{ github.sha }}
+      IMAGE: ${{ vars.ACR_NAME }}.azurecr.io/gym-tracker:${{ github.sha }}
     steps:
       - uses: actions/checkout@v5
 
@@ -40,17 +40,19 @@ jobs:
           docker push "$IMAGE"
 
       - name: Deploy web app
+        # Only the image changes; the registry and its managed-identity login come from Terraform
         run: |
-          az webapp config container set \
+          az webapp config set \
             --resource-group "${{ vars.RESOURCE_GROUP }}" \
             --name "${{ vars.WEBAPP_NAME }}" \
-            --container-image-name "$IMAGE"
+            --linux-fx-version "DOCKER|$IMAGE" --output none
 
       - name: Deploy worker jobs
         if: vars.WORKER_JOBS != ''
         run: |
+          az extension add --name containerapp --upgrade --only-show-errors
           for job in ${{ vars.WORKER_JOBS }}; do
-            az containerapp job update --resource-group "${{ vars.RESOURCE_GROUP }}" --name "$job" --image "$IMAGE"
+            az containerapp job update --resource-group "${{ vars.RESOURCE_GROUP }}" --name "$job" --image "$IMAGE" --output none
           done
 
       - name: Check the site answers
