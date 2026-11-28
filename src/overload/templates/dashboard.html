@@ -143,7 +143,7 @@
         <tr><td class="muted">{{ p.muscle }}</td><td>{{ p.exercise }}</td>
             <td class="num">{{ p.heaviest }}</td>
             <td class="num">{{ p.best_set }}</td>
-            <td class="num">{{ "%g kg"|format(p.e1rm_kg) if p.e1rm_kg else "—" }}</td>
+            <td class="num">{{ "%g kg"|format(p.e1rm_kg) if p.e1rm_kg else "-" }}</td>
             <td class="muted">{{ p.date }}</td></tr>
         {% endfor %}
       </table>
