@@ -1,9 +1,9 @@
 """Progressive-overload analysis: PRs, stalls, weekly volume and next-session advice.
 
 Load types (Exercises tab):
-  external   – weight_kg is the whole load (bars, dumbbells, machines)
-  bodyweight – the load is bodyweight + weight_kg (dip belt, plate held)
-  reps       – no load to speak of; progress is measured in reps (plus the Log's setting)
+  external   : weight_kg is the whole load (bars, dumbbells, machines)
+  bodyweight : the load is bodyweight + weight_kg (dip belt, plate held)
+  reps       : no load to speak of; progress is measured in reps (plus the Log's setting)
 
 Progress is compared with the Epley estimated 1RM, which rises with load and with
 reps. It is only *shown* for external lifts: for bodyweight movements it is a
@@ -167,9 +167,12 @@ def advice(last_sets: list[SetEntry], last_target: Target | None, target: Target
 
 
 def next_session(wb: Workbook, program_start: dt.date, loads: Loads) -> dict | None:
-    """The first planned session with nothing logged yet, with targets and advice."""
+    """The first planned session after the last one logged, with targets and advice.
+    A skipped session is not asked for again once a later one is logged."""
     done = {(s.week, s.day) for s in wb.sets}
-    upcoming = next((wd for wd in sorted({(t.week, t.day) for t in wb.targets}) if wd not in done), None)
+    last = max(done, default=None)
+    planned = sorted({(t.week, t.day) for t in wb.targets})
+    upcoming = next((wd for wd in planned if wd not in done and (last is None or wd > last)), None)
     if upcoming is None:
         return None
     targets_by = {(t.week, t.exercise): t for t in wb.targets}
@@ -183,7 +186,7 @@ def next_session(wb: Workbook, program_start: dt.date, loads: Loads) -> dict | N
             "slot": t.slot,
             "exercise": t.exercise,
             "target": f"{t.sets} × {t.reps} @ {loads.label(t.exercise, t.weight_kg)}",
-            "last": f"{len(last_sets)} sets, last {loads.describe(last)}" if last else "—",
+            "last": f"{len(last_sets)} sets, last {loads.describe(last)}" if last else "-",
             "advice": advice(last_sets, targets_by.get((last.week, t.exercise)) if last else None, t, loads),
         })
     week, day = upcoming
@@ -223,13 +226,14 @@ def summarize(wb: Workbook, program_start: dt.date, today: dt.date, bodyweight_k
         "volume": volume,
         "next_session": next_session(wb, program_start, loads),
         "warnings": data_warnings(wb, program_start),
+        "live": {"colour": wb.live.colour, "message": wb.live.message} if wb.live else None,
     }
 
 
 def weekly_report_markdown(summary: dict) -> str:
     """The weekly report file kept in Blob storage next to latest.json."""
     week = summary["current_week"]
-    lines = [f"# Overload Coach – week {week} report", "",
+    lines = [f"# Overload Coach: week {week} report", "",
              f"Generated {summary['generated_at']} · program started {summary['program_start']}", "",
              f"- Sessions logged: {summary['totals']['sessions']}",
              f"- Sets this week: {summary['totals']['sets_this_week']}", "", "## New PRs this week"]
@@ -243,7 +247,7 @@ def weekly_report_markdown(summary: dict) -> str:
               for v in summary["volume"] if v["week"] == week] or ["- nothing logged"]
     if nxt := summary["next_session"]:
         lines += ["", f"## Next session: week {nxt['week']}, day {nxt['day']} ({nxt['date']})"]
-        lines += [f"- {i['slot']} {i['exercise']}: {i['target']} — {i['advice']}" for i in nxt["items"]]
+        lines += [f"- {i['slot']} {i['exercise']}: {i['target']}. {i['advice']}" for i in nxt["items"]]
     if summary["warnings"]:
         lines += ["", "## Data checks"] + [f"- {w}" for w in summary["warnings"]]
     return "\n".join(lines) + "\n"

@@ -10,6 +10,7 @@ from __future__ import annotations
 import datetime as dt
 import logging
 import os
+import time
 from dataclasses import dataclass
 
 # Fixed resource names. Terraform creates the same names in the storage account.
@@ -19,6 +20,11 @@ QUEUE = "sync-requests"           # "Sync now" button -> worker
 POISON_QUEUE = "sync-requests-poison"
 SETS_TABLE = "sets"               # one entity per logged set, partitioned by week
 
+# Key Vault secret names. Terraform never sees their values: they are set with `az keyvault secret set`.
+SHEET_URL_SECRET = "sheet-url"  # noqa: S105 (a secret name, not a value): published .xlsx link of the sheet
+ADMIN_TOKEN_SECRET = "admin-token"  # noqa: S105 (a secret name, not a value): protects "Sync now"
+SECRET_CACHE_SECONDS = 300  # a changed secret is picked up within 5 minutes, without a restart
+
 
 @dataclass(frozen=True)
 class Settings:
@@ -27,8 +33,9 @@ class Settings:
     local_data_dir: str = ".data"
     program_start: dt.date = dt.date(2026, 10, 13)  # week 1, day 1
     bodyweight_kg: float = 75.0           # added to weight_kg for bodyweight exercises
-    sheet_url: str | None = None          # secret (Key Vault): published .xlsx link of the Google Sheet
-    admin_token: str | None = None        # secret (Key Vault): protects the "Sync now" button
+    key_vault_url: str | None = None      # Azure: secrets are read from Key Vault with the managed identity
+    sheet_url: str | None = None          # local development only; in Azure, Key Vault secret sheet-url
+    admin_token: str | None = None        # local development only; in Azure, Key Vault secret admin-token
 
 
 def _env(name: str) -> str | None:
@@ -43,9 +50,37 @@ def load_settings() -> Settings:
         local_data_dir=_env("LOCAL_DATA_DIR") or defaults.local_data_dir,
         program_start=dt.date.fromisoformat(_env("PROGRAM_START") or defaults.program_start.isoformat()),
         bodyweight_kg=float(_env("BODYWEIGHT_KG") or defaults.bodyweight_kg),
+        key_vault_url=_env("KEY_VAULT_URL"),
         sheet_url=_env("SHEET_URL"),
         admin_token=_env("ADMIN_TOKEN"),
     )
+
+
+_secret_cache: dict[tuple[str, str], tuple[float, str | None]] = {}
+
+
+def _read_key_vault(vault_url: str, name: str) -> str | None:
+    from azure.core.exceptions import ResourceNotFoundError
+    from azure.identity import DefaultAzureCredential  # picks the managed identity named by AZURE_CLIENT_ID
+    from azure.keyvault.secrets import SecretClient
+
+    try:
+        return SecretClient(vault_url, DefaultAzureCredential()).get_secret(name).value
+    except ResourceNotFoundError:
+        return None
+
+
+def get_secret(settings: Settings, name: str) -> str | None:
+    """A secret's value: from the environment in local development (SHEET_URL, ADMIN_TOKEN),
+    from Key Vault in Azure. Key Vault answers are kept for SECRET_CACHE_SECONDS."""
+    local = {SHEET_URL_SECRET: settings.sheet_url, ADMIN_TOKEN_SECRET: settings.admin_token}[name]
+    if local or not settings.key_vault_url:
+        return local
+    key, now = (settings.key_vault_url, name), time.monotonic()
+    cached = _secret_cache.get(key)
+    if cached is None or now - cached[0] > SECRET_CACHE_SECONDS:
+        cached = _secret_cache[key] = (now, _read_key_vault(settings.key_vault_url, name))
+    return cached[1]
 
 
 def setup_logging(service: str) -> logging.Logger:

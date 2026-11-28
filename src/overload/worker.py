@@ -20,7 +20,17 @@ from collections import defaultdict
 from pathlib import Path
 
 from . import analysis
-from .config import POISON_QUEUE, RAW_CONTAINER, REPORTS_CONTAINER, SETS_TABLE, Settings, load_settings, setup_logging
+from .config import (
+    POISON_QUEUE,
+    RAW_CONTAINER,
+    REPORTS_CONTAINER,
+    SETS_TABLE,
+    SHEET_URL_SECRET,
+    Settings,
+    get_secret,
+    load_settings,
+    setup_logging,
+)
 from .parsing import read_workbook
 from .storage import Storage, get_storage, safe_key
 
@@ -79,6 +89,14 @@ def process(data: bytes, settings: Settings, storage: Storage, today: dt.date | 
     for partition, entities in by_week.items():
         storage.replace_partition(SETS_TABLE, partition, entities)
 
+    if live := summary["live"]:  # remember when this colour and message were first seen
+        previous = storage.get_blob(REPORTS_CONTAINER, "latest.json")
+        old = json.loads(previous).get("live") if previous else None
+        unchanged = old and (old["colour"], old["message"]) == (live["colour"], live["message"])
+        live["changed_at"] = old["changed_at"] if unchanged else summary["generated_at"]
+        if not unchanged:
+            log.info("live tab changed: colour=%s message=%r", live["colour"], live["message"])
+
     week = summary["current_week"]
     storage.put_blob(REPORTS_CONTAINER, "latest.json", json.dumps(summary, indent=1).encode(), "application/json")
     storage.put_blob(REPORTS_CONTAINER, f"weekly/week-{week:02d}.md",
@@ -91,9 +109,10 @@ def process(data: bytes, settings: Settings, storage: Storage, today: dt.date | 
 
 
 def sync(settings: Settings, storage: Storage, today: dt.date | None = None) -> dict:
-    if not settings.sheet_url:
-        raise RuntimeError("SHEET_URL is not configured")
-    data = download_sheet(settings.sheet_url)
+    sheet_url = get_secret(settings, SHEET_URL_SECRET)
+    if not sheet_url:
+        raise RuntimeError(f"The sheet link is not configured (SHEET_URL, or Key Vault secret {SHEET_URL_SECRET})")
+    data = download_sheet(sheet_url)
     storage.put_blob(RAW_CONTAINER, f"{dt.datetime.now(dt.UTC):%Y/%m/%d/%H%M%S}.xlsx", data)
     return process(data, settings, storage, today)
 
@@ -124,10 +143,14 @@ def main(argv: list[str]) -> int:
     settings = load_settings()
     storage = get_storage(settings)
     if argv[1:2] == ["sync"]:
-        if argv[2:3] == ["--file"] and len(argv) > 3:
-            process(Path(argv[3]).read_bytes(), settings, storage)
-        else:
-            sync(settings, storage)
+        try:
+            if argv[2:3] == ["--file"] and len(argv) > 3:
+                process(Path(argv[3]).read_bytes(), settings, storage)
+            else:
+                sync(settings, storage)
+        except Exception:
+            log.exception("sync failed")  # sent to Application Insights: the "sync failures" alert
+            return 1
         return 0
     if argv[1:2] == ["drain"]:
         return 0 if drain(settings, storage) else 1
