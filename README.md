@@ -63,18 +63,18 @@ isn't on the Exercises tab, or a week number that doesn't match the date, are **
 silently dropped: they appear in a "Data checks" box on the dashboard, in the weekly
 report, and as warnings in Application Insights.
 
-- **Log** – one row per working set: `date, week, day, exercise, set, reps, weight_kg, rpe, setting, notes`.
+- **Log**: one row per working set: `date, week, day, exercise, set, reps, weight_kg, rpe, setting, notes`.
   `weight_kg` is always the load **added**. `setting` holds machine or bench settings
   (for example `bench -3`). `notes` is for you; the app ignores it. Half-typed rows are skipped.
-- **Program** – the 8-week × 3-day plan. It gives each session's target sets, reps and weight.
-- **Live** (optional) – a playground to watch an edit travel from the sheet to the website.
+- **Program**: the 8-week × 3-day plan. It gives each session's target sets, reps and weight.
+- **Live** (optional): a playground to watch an edit travel from the sheet to the website.
   Cell `B1` is a colour picked from a dropdown (`blue`, `green`, `orange`, `red`, `purple`) and
   cell `B2` a short message. The dashboard shows the message on a banner of that colour, with the
   time the sync first saw it.
-- **Exercises** – muscle group and `load_type` for each exercise:
-  - `external` – `weight_kg` is the whole load (bars, dumbbells, machines)
-  - `bodyweight` – load = bodyweight + `weight_kg` (dips with a belt, hyperextension holding a plate)
-  - `reps` – progress counted in reps (decline leg raises)
+- **Exercises**: muscle group and `load_type` for each exercise:
+  - `external`: `weight_kg` is the whole load (bars, dumbbells, machines)
+  - `bodyweight`: load = bodyweight + `weight_kg` (dips with a belt, hyperextension holding a plate)
+  - `reps`: progress counted in reps (decline leg raises)
 
 The sample is a real 8-week program from 2025, **replayed with shifted dates**
 (week 1 = Tuesday 2026-10-13, sessions on Tue/Wed/Thu) so that week 7 is the current
@@ -106,14 +106,14 @@ no secrets in the code or the repository.
 | Variable | Default | Meaning |
 |---|---|---|
 | `STORAGE_BACKEND` | `local` | `azure` in the cloud; `local` stores files under `LOCAL_DATA_DIR` |
-| `STORAGE_ACCOUNT_NAME` | – | Storage account holding the blobs, queue and table |
-| `AZURE_CLIENT_ID` | – | Client ID of the user-assigned managed identity to sign in with |
-| `KEY_VAULT_URL` | – | In Azure: the app reads the secrets `sheet-url` and `admin-token` from this vault |
+| `STORAGE_ACCOUNT_NAME` | | Storage account holding the blobs, queue and table |
+| `AZURE_CLIENT_ID` | | Client ID of the user-assigned managed identity to sign in with |
+| `KEY_VAULT_URL` | | In Azure: the app reads the secrets `sheet-url` and `admin-token` from this vault |
 | `PROGRAM_START` | `2026-10-13` | Date of week 1, day 1 |
 | `BODYWEIGHT_KG` | `75` | Added to `weight_kg` for bodyweight exercises |
-| `SHEET_URL` | – | Local development: published `.xlsx` link of the Google Sheet (in Azure: secret `sheet-url`) |
-| `ADMIN_TOKEN` | – | Local development: protects the Sync button (in Azure: secret `admin-token`, always required) |
-| `APPLICATIONINSIGHTS_CONNECTION_STRING` | – | Sends logs, requests and exceptions to Application Insights |
+| `SHEET_URL` | | Local development: published `.xlsx` link of the Google Sheet (in Azure: secret `sheet-url`) |
+| `ADMIN_TOKEN` | | Local development: protects the Sync button (in Azure: secret `admin-token`, always required) |
+| `APPLICATIONINSIGHTS_CONNECTION_STRING` | | Sends logs, requests and exceptions to Application Insights |
 
 ## Run locally
 

@@ -1,10 +1,10 @@
 """Read the training workbook (the Google Sheet, exported as .xlsx).
 
 Tabs:
-  * Log       – one row per working set performed: what the gym session produced
-  * Program   – the 8-week × 3-day plan; gives each session's targets
-  * Exercises – exercise -> muscle group and load type
-  * Live      – optional playground: a colour and a message shown on the dashboard
+  * Log      : one row per working set performed: what the gym session produced
+  * Program  : the 8-week × 3-day plan; gives each session's targets
+  * Exercises: exercise -> muscle group and load type
+  * Live     : optional playground: a colour and a message shown on the dashboard
 
 weight_kg is always the load *added*. For bodyweight exercises 0 means bodyweight
 only and 10 means a 10 kg belt or plate on top of it.
