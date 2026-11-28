@@ -89,6 +89,14 @@ def process(data: bytes, settings: Settings, storage: Storage, today: dt.date | 
     for partition, entities in by_week.items():
         storage.replace_partition(SETS_TABLE, partition, entities)
 
+    if live := summary["live"]:  # remember when this colour and message were first seen
+        previous = storage.get_blob(REPORTS_CONTAINER, "latest.json")
+        old = json.loads(previous).get("live") if previous else None
+        unchanged = old and (old["colour"], old["message"]) == (live["colour"], live["message"])
+        live["changed_at"] = old["changed_at"] if unchanged else summary["generated_at"]
+        if not unchanged:
+            log.info("live tab changed: colour=%s message=%r", live["colour"], live["message"])
+
     week = summary["current_week"]
     storage.put_blob(REPORTS_CONTAINER, "latest.json", json.dumps(summary, indent=1).encode(), "application/json")
     storage.put_blob(REPORTS_CONTAINER, f"weekly/week-{week:02d}.md",

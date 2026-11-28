@@ -4,6 +4,7 @@ Tabs:
   * Log       – one row per working set performed: what the gym session produced
   * Program   – the 8-week × 3-day plan; gives each session's targets
   * Exercises – exercise -> muscle group and load type
+  * Live      – optional playground: a colour and a message shown on the dashboard
 
 weight_kg is always the load *added*. For bodyweight exercises 0 means bodyweight
 only and 10 means a 10 kg belt or plate on top of it.
@@ -35,6 +36,12 @@ PROGRAM_COLUMNS = {  # day -> (slot, exercise, working sets, reps, weight)
 PROGRAM_FIRST_ROW, PROGRAM_WEEK_ROWS = 3, 18
 
 
+# Optional "Live" tab: a playground to see an edit travel from the sheet to the website.
+# B1 = a colour from this list (a dropdown in the sheet), B2 = a short message.
+LIVE_COLOURS = ("blue", "green", "orange", "red", "purple")
+LIVE_MESSAGE_MAX = 140
+
+
 class WorkbookError(ValueError):
     """The file is not a workbook we can understand."""
 
@@ -63,6 +70,12 @@ class Target:
     weight_kg: float
 
 
+@dataclass(frozen=True)
+class Live:
+    colour: str | None  # one of LIVE_COLOURS, or None
+    message: str
+
+
 @dataclass
 class Workbook:
     sets: list[SetEntry]
@@ -70,6 +83,7 @@ class Workbook:
     muscles: dict[str, str] = field(default_factory=dict)
     load_types: dict[str, str] = field(default_factory=dict)
     warnings: list[str] = field(default_factory=list)  # data problems to show the user
+    live: Live | None = None
 
 
 def to_number(value) -> float | None:
@@ -128,18 +142,22 @@ def _read_log(ws, warnings: list[str]) -> list[SetEntry]:
             "week must be a whole number from 1" if week is None or week < 1 else
             "day must be 1, 2 or 3" if day not in (1, 2, 3) else
             "set must be a whole number from 1" if set_no is None or set_no < 1 else
-            "reps must be a whole number" if reps is None or reps < 0 else
+            "reps must be a whole number, 0 or more" if reps is None or reps < 0 else
             "weight_kg must be a number (0 = bodyweight only)" if weight is None or weight < 0 else None
         )
         if problem:
             warnings.append(f"Log row {row_no}: {problem}. Row ignored.")
             continue
+        rpe = to_number(get(row, "rpe"))
+        if rpe is not None and not 1 <= rpe <= 10:
+            warnings.append(f"Log row {row_no}: rpe must be between 1 and 10. RPE ignored, set kept.")
+            rpe = None
         key = (week, day, exercise, set_no)
         if key in entries:
             warnings.append(f"Log rows {entries[key][0]} and {row_no} are both {exercise}, week {week} day {day} "
                             f"set {set_no}. Kept row {row_no}.")
         entries[key] = (row_no, SetEntry(date, week, day, exercise, set_no, reps, weight,
-                                         rpe=to_number(get(row, "rpe")),
+                                         rpe=rpe,
                                          setting=str(get(row, "setting") or "").strip()))
     return [entry for _, entry in entries.values()]
 
@@ -170,6 +188,14 @@ def _read_exercises(ws) -> tuple[dict[str, str], dict[str, str]]:
     return muscles, load_types
 
 
+def _read_live(ws, warnings: list[str]) -> Live:
+    colour = str(ws["B1"].value or "").strip().lower() or None
+    if colour and colour not in LIVE_COLOURS:
+        warnings.append(f"Live tab: colour '{colour}' is not one of {', '.join(LIVE_COLOURS)}.")
+        colour = None
+    return Live(colour, str(ws["B2"].value or "").strip()[:LIVE_MESSAGE_MAX])
+
+
 def read_workbook(data: bytes) -> Workbook:
     try:
         wb = openpyxl.load_workbook(io.BytesIO(data), data_only=True)
@@ -178,6 +204,10 @@ def read_workbook(data: bytes) -> Workbook:
     if "Log" not in wb.sheetnames:
         raise WorkbookError("The workbook has no 'Log' tab")
     warnings: list[str] = []
+    if "Program" not in wb.sheetnames:
+        warnings.append("There is no Program tab: no targets and no advice for the next session.")
+    if "Exercises" not in wb.sheetnames:
+        warnings.append("There is no Exercises tab: every exercise counts as 'Other', weight_kg as the whole load.")
     muscles, load_types = _read_exercises(wb["Exercises"]) if "Exercises" in wb.sheetnames else ({}, {})
     sets = _read_log(wb["Log"], warnings)
     unknown = sorted({s.exercise for s in sets} - set(muscles))
@@ -189,4 +219,5 @@ def read_workbook(data: bytes) -> Workbook:
         muscles=muscles,
         load_types=load_types,
         warnings=warnings,
+        live=_read_live(wb["Live"], warnings) if "Live" in wb.sheetnames else None,
     )

@@ -54,7 +54,8 @@ web app; the worker runs the same image with `python -m overload.worker sync` or
 Sheets, then log new sets there. The Log already holds a row for every planned set of
 the remaining sessions, with the date and planned weight filled in. At the gym you
 only type `reps` (and `rpe`), and change `weight_kg` if you used a different load.
-Rows without reps are planned sets and are ignored.
+Rows without reps are planned sets and are ignored. "Next session" is the first planned
+session after the last one logged, so a skipped session is not asked for again.
 
 Dropdowns and number checks on the Log columns catch typos while you type. Problems that
 still get through, such as a row with reps but no weight, a duplicated set, an exercise that
@@ -66,6 +67,10 @@ report, and as warnings in Application Insights.
   `weight_kg` is always the load **added**. `setting` holds machine or bench settings
   (for example `bench -3`). `notes` is for you; the app ignores it. Half-typed rows are skipped.
 - **Program** – the 8-week × 3-day plan. It gives each session's target sets, reps and weight.
+- **Live** (optional) – a playground to watch an edit travel from the sheet to the website.
+  Cell `B1` is a colour picked from a dropdown (`blue`, `green`, `orange`, `red`, `purple`) and
+  cell `B2` a short message. The dashboard shows the message on a banner of that colour, with the
+  time the sync first saw it.
 - **Exercises** – muscle group and `load_type` for each exercise:
   - `external` – `weight_kg` is the whole load (bars, dumbbells, machines)
   - `bodyweight` – load = bodyweight + `weight_kg` (dips with a belt, hyperextension holding a plate)
