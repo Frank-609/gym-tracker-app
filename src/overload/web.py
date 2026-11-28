@@ -4,19 +4,29 @@ wrote and hands work to the worker through the queue."""
 
 from __future__ import annotations
 
+import datetime as dt
 import hmac
 import json
 from collections import defaultdict
 from pathlib import Path
 
-from fastapi import FastAPI, Form, HTTPException, Request
+from fastapi import FastAPI, Form, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
-from .config import REPORTS_CONTAINER, SETS_TABLE, Settings, load_settings, setup_logging
+from .config import (
+    ADMIN_TOKEN_SECRET,
+    REPORTS_CONTAINER,
+    SETS_TABLE,
+    Settings,
+    get_secret,
+    load_settings,
+    setup_logging,
+)
 from .storage import Storage, get_storage
 
 log = setup_logging("web")
+MAX_DATA_AGE_MINUTES = 60  # the worker syncs every 15 minutes; older data means syncs are failing
 templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 
 
@@ -24,11 +34,24 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None)
     settings = settings or load_settings()
     storage = storage or get_storage(settings)
     app = FastAPI(title="Overload Coach", docs_url=None, redoc_url=None, openapi_url=None)
+    needs_token = bool(settings.admin_token or settings.key_vault_url)  # in Azure the button is always protected
 
     @app.get("/health")
     def health():
         """Liveness probe for the App Service health check and the availability alert."""
         return {"status": "ok"}
+
+    @app.get("/health/data")
+    def data_freshness(response: Response):
+        """Answers 503 when the last successful sync is more than an hour old (the "stale data" alert)."""
+        raw = storage.get_blob(REPORTS_CONTAINER, "latest.json")
+        last_sync = json.loads(raw)["generated_at"] if raw else None
+        age = None
+        if last_sync:
+            age = (dt.datetime.now(dt.UTC) - dt.datetime.fromisoformat(last_sync)).total_seconds() / 60
+        if age is None or age > MAX_DATA_AGE_MINUTES:
+            response.status_code = 503
+        return {"last_sync": last_sync, "age_minutes": None if age is None else round(age)}
 
     @app.get("/api/sets")
     def api_sets(week: int):
@@ -42,7 +65,7 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None)
     def dashboard(request: Request, msg: str | None = None):
         raw = storage.get_blob(REPORTS_CONTAINER, "latest.json")
         summary = json.loads(raw) if raw else None
-        context = {"s": summary, "msg": msg, "needs_token": bool(settings.admin_token)}
+        context = {"s": summary, "msg": msg, "needs_token": needs_token}
         if summary:
             this_week = [v for v in summary["volume"] if v["week"] == summary["current_week"]]
             per_week: dict[int, float] = defaultdict(float)
@@ -58,8 +81,10 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None)
 
     @app.post("/sync")
     def request_sync(token: str = Form("")):
-        if settings.admin_token and not hmac.compare_digest(token, settings.admin_token):
-            raise HTTPException(status_code=403, detail="Invalid token")
+        if needs_token:
+            expected = get_secret(settings, ADMIN_TOKEN_SECRET)
+            if not expected or not hmac.compare_digest(token.encode(), expected.encode()):
+                raise HTTPException(status_code=403, detail="Invalid token")
         storage.send_message("sync")
         log.info("sync requested")
         return RedirectResponse("/?msg=Sync+requested:+refresh+in+a+minute", status_code=303)

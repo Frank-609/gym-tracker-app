@@ -33,6 +33,7 @@ web app; the worker runs the same image with `python -m overload.worker sync` or
 |---|---|
 | `GET /` | Dashboard: next session with targets and advice, PRs, stalled lifts, volume |
 | `GET /health` | Liveness probe (App Service health check, availability alert) |
+| `GET /health/data` | Time of the last successful sync; answers 503 when it is over an hour old (stale data alert) |
 | `GET /api/sets?week=7` | Sets logged in one week, from Table storage |
 | `POST /sync` | Queue a sync request (needs `ADMIN_TOKEN` when it is set) |
 
@@ -81,7 +82,7 @@ week and week 8 is logged live.
 2. **File → Share → Publish to web → Entire document → Microsoft Excel (.xlsx) → Publish.**
    The sheet itself stays private; only this export link can read it.
 3. Copy the link (it looks like `https://docs.google.com/spreadsheets/d/e/2PACX-…/pub?output=xlsx`).
-   It is the `SHEET_URL` secret: it goes into Key Vault, never into the repository.
+   It is a secret: in Azure it is the Key Vault secret `sheet-url`, never a file in the repository.
    A `…/pubhtml` link also works; the worker converts it.
 
 Google refreshes a published copy within about 5 minutes of an edit.
@@ -102,10 +103,11 @@ no secrets in the code or the repository.
 | `STORAGE_BACKEND` | `local` | `azure` in the cloud; `local` stores files under `LOCAL_DATA_DIR` |
 | `STORAGE_ACCOUNT_NAME` | – | Storage account holding the blobs, queue and table |
 | `AZURE_CLIENT_ID` | – | Client ID of the user-assigned managed identity to sign in with |
+| `KEY_VAULT_URL` | – | In Azure: the app reads the secrets `sheet-url` and `admin-token` from this vault |
 | `PROGRAM_START` | `2026-10-13` | Date of week 1, day 1 |
 | `BODYWEIGHT_KG` | `75` | Added to `weight_kg` for bodyweight exercises |
-| `SHEET_URL` | – | Published `.xlsx` link of the Google Sheet (Key Vault secret) |
-| `ADMIN_TOKEN` | – | Protects the Sync button (Key Vault secret) |
+| `SHEET_URL` | – | Local development: published `.xlsx` link of the Google Sheet (in Azure: secret `sheet-url`) |
+| `ADMIN_TOKEN` | – | Local development: protects the Sync button (in Azure: secret `admin-token`, always required) |
 | `APPLICATIONINSIGHTS_CONNECTION_STRING` | – | Sends logs, requests and exceptions to Application Insights |
 
 ## Run locally
@@ -130,7 +132,7 @@ docker run --rm -p 8000:8000 overload-coach
 ## CI/CD
 
 - **CI** (`.github/workflows/ci.yml`) runs on every pull request and every push to `main`: `ruff`, `pytest`, a Docker build, and a `/health` check on the built image. Branch protection on `main` requires it to pass before a merge.
-- **CD** (`.github/workflows/cd.yml`) runs on `main`. It signs in to Azure with **OIDC** (no stored secret), builds the image in GitHub Actions (ACR Tasks is blocked on Azure for Students), pushes it to ACR tagged with the commit SHA, and points the web app and the worker jobs at it. It is skipped until these repository variables are set from the infrastructure repo's `terraform output`: `ACR_NAME`, `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `RESOURCE_GROUP`, `WEBAPP_NAME`, `WORKER_JOBS`.
+- **CD** (`.github/workflows/cd.yml`) runs on `main`. It signs in to Azure with **OIDC** (no stored secret), builds the image in GitHub Actions (ACR Tasks is blocked on Azure for Students), pushes it to ACR as `gym-tracker:<commit SHA>`, and points the web app and the worker jobs at it. It is skipped until these repository variables are set from the infrastructure repo's `terraform output`: `ACR_NAME`, `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `RESOURCE_GROUP`, `WEBAPP_NAME`, `WORKER_JOBS`.
 
 ## Twelve-factor
 

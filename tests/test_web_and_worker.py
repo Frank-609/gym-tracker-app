@@ -4,7 +4,7 @@ import pytest
 from conftest import TODAY, day, make_workbook
 from fastapi.testclient import TestClient
 
-from overload import worker
+from overload import config, worker
 from overload.config import POISON_QUEUE, RAW_CONTAINER, REPORTS_CONTAINER
 from overload.storage import LocalStorage
 from overload.web import create_app
@@ -23,6 +23,14 @@ def with_sheet(settings, workbook, monkeypatch):
 
 def test_health(settings, storage):
     assert TestClient(create_app(settings, storage)).get("/health").json() == {"status": "ok"}
+
+
+def test_data_freshness(with_sheet, storage):
+    client = TestClient(create_app(with_sheet, storage))
+    assert client.get("/health/data").status_code == 503  # no sync yet
+    worker.sync(with_sheet, storage, today=TODAY)
+    fresh = client.get("/health/data")
+    assert fresh.status_code == 200 and fresh.json()["age_minutes"] == 0
 
 
 def test_dashboard_before_first_sync(settings, storage):
@@ -51,6 +59,40 @@ def test_deleted_set_disappears_from_table(with_sheet, storage, workbook, monkey
 
 def test_token_protects_sync(settings, storage):
     client = TestClient(create_app(dataclasses.replace(settings, admin_token="s3cret"), storage))
+    assert client.post("/sync", data={"token": "wrong"}).status_code == 403
+    assert client.post("/sync", data={"token": "s3cret"}, follow_redirects=False).status_code == 303
+
+
+@pytest.fixture
+def key_vault(settings, monkeypatch):
+    """Settings as in Azure (KEY_VAULT_URL set), with a fake vault that counts its reads."""
+    secrets, reads = {}, []
+
+    def read(vault_url, name):
+        reads.append(name)
+        return secrets.get(name)
+
+    monkeypatch.setattr(config, "_read_key_vault", read)
+    monkeypatch.setattr(config, "_secret_cache", {})
+    return dataclasses.replace(settings, key_vault_url="https://kv.example.test/"), secrets, reads
+
+
+def test_secrets_come_from_key_vault_and_are_cached(key_vault):
+    settings, secrets, reads = key_vault
+    secrets["sheet-url"] = "https://example.test/sheet.xlsx"
+    assert config.get_secret(settings, "sheet-url") == "https://example.test/sheet.xlsx"
+    assert config.get_secret(settings, "sheet-url") == "https://example.test/sheet.xlsx"
+    assert reads == ["sheet-url"]  # the second call used the cache
+    local = dataclasses.replace(settings, sheet_url="https://local.test/x.xlsx")
+    assert config.get_secret(local, "sheet-url") == "https://local.test/x.xlsx"  # environment wins
+
+
+def test_sync_button_is_always_protected_in_azure(key_vault, storage):
+    settings, secrets, _ = key_vault
+    client = TestClient(create_app(settings, storage))
+    assert client.post("/sync", data={"token": ""}).status_code == 403  # admin-token not set yet: refuse
+    config._secret_cache.clear()
+    secrets["admin-token"] = "s3cret"
     assert client.post("/sync", data={"token": "wrong"}).status_code == 403
     assert client.post("/sync", data={"token": "s3cret"}, follow_redirects=False).status_code == 303
 
