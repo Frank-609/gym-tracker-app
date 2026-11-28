@@ -94,3 +94,14 @@ def test_week_that_does_not_match_the_date_is_reported():
     from overload.parsing import Workbook
     wb = Workbook(sets=[SetEntry(day(8), 7, 1, "Bench", 1, 8, 60)], targets=[])
     assert "week 8 of the program, but the Log says week 7" in analysis.data_warnings(wb, START)[0]
+
+
+def test_a_skipped_session_is_not_asked_for_again():
+    from overload.parsing import Workbook
+    targets = [Target(w, 1, "A1", "Bench", 3, 8, 60) for w in (1, 2, 3)]
+    sets = [SetEntry(day(w), w, 1, "Bench", 1, 8, 60) for w in (1, 3)]  # week 2 skipped, week 3 logged
+    assert analysis.next_session(Workbook(sets, targets), START, LOADS) is None  # nothing planned after week 3
+    targets.append(Target(4, 1, "A1", "Bench", 3, 8, 62.5))
+    assert analysis.next_session(Workbook(sets, targets), START, LOADS)["week"] == 4
+    nothing_after_week_1 = [s for s in sets if s.week == 1]
+    assert analysis.next_session(Workbook(nothing_after_week_1, targets), START, LOADS)["week"] == 2
