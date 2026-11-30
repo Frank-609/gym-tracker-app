@@ -144,7 +144,7 @@ docker run --rm -p 8000:8000 overload-coach
 | Factor | How it is applied |
 |---|---|
 | I Codebase | One repository, one image, deployed to the prod environment |
-| II Dependencies | Declared and pinned in `pyproject.toml`, installed in the image |
+| II Dependencies | Pinned in `requirements.txt` (dev tools in `pyproject.toml`), installed in their own image layer |
 | III Config | Environment variables only; secrets come from Key Vault |
 | IV Backing services | Blob, Queue and Table are found by account name; local files replace them in development |
 | V Build, release, run | CI builds the image; CD tags it with the commit SHA and releases it |
