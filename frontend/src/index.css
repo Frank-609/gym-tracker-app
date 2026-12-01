@@ -1,0 +1,5 @@
+:root { font-family: Inter, Manrope, system-ui, -apple-system, sans-serif; color: #F4F7FA; background: #090B0F; font-synthesis: none; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; }
+* { box-sizing: border-box; }
+html, body, #root { min-width: 320px; min-height: 100%; margin: 0; }
+button, input, select { font: inherit; }
+button { cursor: pointer; }
