@@ -18,9 +18,11 @@ from .config import (
     ADMIN_TOKEN_SECRET,
     REPORTS_CONTAINER,
     SETS_TABLE,
+    TIMEZONE,
     Settings,
     get_secret,
     load_settings,
+    local_time,
     setup_logging,
 )
 from .storage import Storage, get_storage
@@ -28,6 +30,7 @@ from .storage import Storage, get_storage
 log = setup_logging("web")
 MAX_DATA_AGE_MINUTES = 60  # the worker syncs every 15 minutes; older data means syncs are failing
 templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
+templates.env.filters["local_time"] = local_time
 
 
 def create_app(settings: Settings | None = None, storage: Storage | None = None) -> FastAPI:
@@ -48,7 +51,7 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None)
         last_sync = json.loads(raw)["generated_at"] if raw else None
         age = None
         if last_sync:
-            age = (dt.datetime.now(dt.UTC) - dt.datetime.fromisoformat(last_sync)).total_seconds() / 60
+            age = (dt.datetime.now(TIMEZONE) - dt.datetime.fromisoformat(last_sync)).total_seconds() / 60
         if age is None or age > MAX_DATA_AGE_MINUTES:
             response.status_code = 503
         return {"last_sync": last_sync, "age_minutes": None if age is None else round(age)}

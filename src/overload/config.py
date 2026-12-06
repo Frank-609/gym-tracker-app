@@ -12,6 +12,9 @@ import logging
 import os
 import time
 from dataclasses import dataclass
+from zoneinfo import ZoneInfo
+
+TIMEZONE = ZoneInfo("Europe/Paris")  # every date and time in the app; follows summer time
 
 # Fixed resource names. Terraform creates the same names in the storage account.
 RAW_CONTAINER = "raw-snapshots"   # every downloaded copy of the sheet (lifecycle-managed)
@@ -36,6 +39,11 @@ class Settings:
     key_vault_url: str | None = None      # Azure: secrets are read from Key Vault with the managed identity
     sheet_url: str | None = None          # local development only; in Azure, Key Vault secret sheet-url
     admin_token: str | None = None        # local development only; in Azure, Key Vault secret admin-token
+
+
+def local_time(iso: str) -> str:
+    """'2026-12-06T17:30:00+00:00' -> '2026-12-06 18:30 (French time)'"""
+    return f"{dt.datetime.fromisoformat(iso).astimezone(TIMEZONE):%Y-%m-%d %H:%M} (French time)"
 
 
 def _env(name: str) -> str | None:

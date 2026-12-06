@@ -103,7 +103,8 @@ SHEET_URL='<the link>' python -m overload.worker sync
 ## Configuration
 
 Everything is read from environment variables (`.env.example` lists them). There are
-no secrets in the code or the repository.
+no secrets in the code or the repository. Dates and times are in French time (`TIMEZONE` in
+`config.py`), summer time included.
 
 | Variable | Default | Meaning |
 |---|---|---|
