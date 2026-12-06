@@ -189,7 +189,12 @@ def test_each_page_shows_the_synced_data(with_sheet, storage):
     progress = client.get("/progress").text
     assert "Weekly tonnage" in progress and "Chest" in progress
     assert "62.5 kg × 10" in client.get("/records").text
-    assert "Sync requested" in client.get("/", params={"msg": "Sync requested"}).text
+    assert "Sync requested" not in client.get("/").text
+    sent = client.post("/sync", follow_redirects=False)
+    assert sent.headers["location"] == "/" and "Max-Age=60" in sent.headers["set-cookie"]
+    assert "Sync requested" in client.get("/").text
+    client.cookies.clear()  # what the browser does after a minute
+    assert "Sync requested" not in client.get("/").text
 
 
 def test_next_session_page_when_the_program_is_finished(settings, storage):

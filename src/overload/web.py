@@ -29,6 +29,7 @@ from .storage import Storage, get_storage
 
 log = setup_logging("web")
 MAX_DATA_AGE_MINUTES = 60  # the worker syncs every 15 minutes; older data means syncs are failing
+SYNC_COOKIE = "sync_requested"  # lives one minute, so the message goes away by itself
 templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 templates.env.filters["local_time"] = local_time
 
@@ -83,8 +84,9 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None)
         return templates.TemplateResponse(request, "dashboard.html", context)
 
     @app.get("/", response_class=HTMLResponse)
-    def overview(request: Request, msg: str | None = None):
-        return page(request, "overview", msg)
+    def overview(request: Request):
+        requested = SYNC_COOKIE in request.cookies
+        return page(request, "overview", "Sync requested: refresh in a minute" if requested else None)
 
     @app.get("/next-session", response_class=HTMLResponse)
     def next_session(request: Request):
@@ -106,6 +108,8 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None)
                 raise HTTPException(status_code=403, detail="Invalid token")
         storage.send_message("sync")
         log.info("sync requested")
-        return RedirectResponse("/?msg=Sync+requested:+refresh+in+a+minute", status_code=303)
+        response = RedirectResponse("/", status_code=303)
+        response.set_cookie(SYNC_COOKIE, "1", max_age=60, httponly=True, samesite="lax")
+        return response
 
     return app
