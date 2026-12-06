@@ -61,11 +61,11 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None)
         return sorted(({k: r.get(k) for k in keep} for r in rows),
                       key=lambda r: (r["day"], r["exercise"], r["set_no"]))
 
-    @app.get("/", response_class=HTMLResponse)
-    def dashboard(request: Request, msg: str | None = None):
+    def page(request: Request, view: str, msg: str | None = None):
+        """One template, four views, all drawn from the worker's last analysis."""
         raw = storage.get_blob(REPORTS_CONTAINER, "latest.json")
         summary = json.loads(raw) if raw else None
-        context = {"s": summary, "msg": msg, "needs_token": needs_token}
+        context = {"s": summary, "msg": msg, "needs_token": needs_token, "view": view}
         if summary:
             this_week = [v for v in summary["volume"] if v["week"] == summary["current_week"]]
             per_week: dict[int, float] = defaultdict(float)
@@ -78,6 +78,22 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None)
                 "max_tonnage": max(per_week.values(), default=1),
             }
         return templates.TemplateResponse(request, "dashboard.html", context)
+
+    @app.get("/", response_class=HTMLResponse)
+    def overview(request: Request, msg: str | None = None):
+        return page(request, "overview", msg)
+
+    @app.get("/next-session", response_class=HTMLResponse)
+    def next_session(request: Request):
+        return page(request, "next")
+
+    @app.get("/progress", response_class=HTMLResponse)
+    def progress(request: Request):
+        return page(request, "progress")
+
+    @app.get("/records", response_class=HTMLResponse)
+    def records(request: Request):
+        return page(request, "records")
 
     @app.post("/sync")
     def request_sync(token: str = Form("")):
