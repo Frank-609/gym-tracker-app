@@ -8,20 +8,20 @@
   :root {
     --bg:#eef1f4; --card:#fff; --ink:#18202b; --muted:#667085; --line:#dde3ea;
     --accent:#ef6a35; --accent-dark:#d9501d; --good:#16834b; --good-soft:#edf8f1;
-    --warn:#b54708; --warn-soft:#fff5e8; --navy:#17233a;
+    --warn:#b54708; --warn-soft:#fff5e8; --navy:#17233a; --on-navy:#fff;
   }
   @media (prefers-color-scheme: dark) {
     :root { --bg:#11151c; --card:#1a2029; --ink:#edf1f5; --muted:#a6afbd; --line:#303843;
             --accent:#ff8152; --accent-dark:#ff9b76; --good:#67ca96; --good-soft:#183428;
-            --warn:#ffc05c; --warn-soft:#382918; --navy:#dce8ff; }
+            --warn:#ffc05c; --warn-soft:#382918; --navy:#dce8ff; --on-navy:#17233a; }
   }
   * { box-sizing:border-box; }
   body { margin:0; font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--ink); }
   main { max-width:1180px; margin:0 auto; padding:28px 24px 64px; }
   header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:16px; margin-bottom:22px; }
   .brand { display:flex; align-items:center; gap:12px; }
-  .brand-mark { width:42px; height:42px; display:grid; place-items:center; border-radius:12px;
-                background:var(--navy); color:#fff; font-weight:800; letter-spacing:-.05em; box-shadow:0 8px 24px rgba(23,35,58,.12); }
+  .brand-mark { flex:none; width:42px; height:42px; display:grid; place-items:center; border-radius:12px;
+                background:var(--navy); color:var(--on-navy); font-weight:800; letter-spacing:-.05em; box-shadow:0 8px 24px rgba(23,35,58,.12); }
   h1 { margin:0; font-size:28px; line-height:1.1; letter-spacing:-.035em; }
   h2 { margin:0 0 16px; font-size:17px; letter-spacing:-.015em; }
   .muted { color:var(--muted); }
@@ -30,7 +30,7 @@
   .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:20px;
           box-shadow:0 8px 30px rgba(31,42,55,.055); }
   .wide { grid-column:1/-1; }
-  .span-5 { grid-column:span 5; } .span-7 { grid-column:span 7; } .span-4 { grid-column:span 4; }
+  .span-5 { grid-column:span 5; } .span-6 { grid-column:span 6; } .span-7 { grid-column:span 7; }
   .stats { grid-column:1/-1; display:grid; grid-template-columns:repeat(5,1fr); gap:0; padding:0; overflow:hidden; }
   .stat { min-width:0; padding:18px 20px; border-right:1px solid var(--line); }
   .stat:last-child { border-right:0; }
@@ -42,7 +42,7 @@
   th { color:var(--muted); font-weight:700; font-size:11px; text-transform:uppercase; letter-spacing:.07em; }
   tbody tr:last-child td { border-bottom:0; }
   tbody tr:hover { background:rgba(127,127,127,.035); }
-  td.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  th.num, td.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
   .exercise-name { font-weight:650; }
   .slot { color:var(--muted); font-weight:700; }
   .bar { display:grid; grid-template-columns:112px 1fr 28px; align-items:center; gap:10px; margin:8px 0; font-size:13px; }
@@ -66,7 +66,7 @@
   .live small { opacity:.85; font-size:13px; align-self:center; }
   .live-blue { background:#2563eb; } .live-green { background:#15803d; } .live-orange { background:#c2410c; }
   .live-red { background:#b91c1c; } .live-purple { background:#7e22ce; }
-  .warning-card { grid-column:1/-1; border-left:4px solid var(--warn); }
+  .warning-card { margin-bottom:16px; border-left:4px solid var(--warn); }
   .warning-card p { margin:5px 0; }
   .status-list { display:grid; gap:10px; }
   .status-row { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
@@ -77,7 +77,7 @@
   @media (prefers-color-scheme: dark) { .app-nav { background:rgba(26,32,41,.55); } }
   .app-nav a { flex:none; padding:8px 13px; border-radius:8px; color:var(--muted); text-decoration:none; font-size:13px; font-weight:700; }
   .app-nav a:hover { color:var(--ink); background:var(--card); }
-  .app-nav a.active { color:#fff; background:var(--navy); box-shadow:0 4px 12px rgba(23,35,58,.12); }
+  .app-nav a.active { color:var(--on-navy); background:var(--navy); box-shadow:0 4px 12px rgba(23,35,58,.12); }
   .page-heading { display:flex; justify-content:space-between; align-items:end; gap:12px; margin:2px 0 14px; }
   .page-heading h2 { margin:0; font-size:21px; }
   .page-heading p { margin:4px 0 0; }
@@ -86,7 +86,7 @@
   .workout-card::before { content:""; position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--accent); }
   .workout-card-header { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px; }
   .slot-chip { display:inline-grid; place-items:center; min-width:34px; height:34px; border-radius:9px;
-               background:var(--navy); color:#fff; font-size:12px; font-weight:800; }
+               background:var(--navy); color:var(--on-navy); font-size:12px; font-weight:800; }
   .workout-card h3 { margin:0 0 10px; font-size:16px; line-height:1.25; }
   .workout-detail { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; }
   .workout-detail div { border-radius:9px; background:var(--bg); padding:9px; }
@@ -104,13 +104,16 @@
     .stats { grid-template-columns:repeat(3,1fr); }
     .stat:nth-child(3) { border-right:0; }
     .stat:nth-child(n+4) { border-top:1px solid var(--line); }
-    .span-5,.span-7,.span-4 { grid-column:span 6; }
+    .span-5,.span-7 { grid-column:span 6; }
   }
   @media (max-width:640px) {
     main { padding:18px 12px 40px; }
     h1 { font-size:24px; }
     .brand-mark { width:38px; height:38px; }
     header { align-items:flex-start; }
+    .app-nav { gap:2px; }
+    .app-nav a { flex:1 1 auto; padding:8px 6px; text-align:center; white-space:nowrap; }
+    .stat b { font-size:21px; white-space:nowrap; }
     .actions { width:100%; } .actions form { width:100%; }
     .actions input { flex:1; min-width:0; } .actions button { flex:none; }
     .grid { display:block; } .card { margin-bottom:12px; }
@@ -173,14 +176,19 @@
     <p class="muted">Press <b>Sync now</b> to pull the training sheet.</p>
   </div>
   {% else %}
-  {% if view == "next" and s.next_session %}
+  {% if view == "next" and not s.next_session %}
+  <div class="card">
+    <h2>No session planned</h2>
+    <p class="muted">Every session of the Program tab is logged. Add a new week to the sheet to see it here.</p>
+  </div>
+  {% elif view == "next" %}
   <div class="page-heading">
     <div><h2>Next session</h2><p class="muted">Week {{ s.next_session.week }}, day {{ s.next_session.day }} · {{ s.next_session.date }}</p></div>
   </div>
   <div class="workout-grid">
     {% for i in s.next_session["items"] %}
     <article class="card workout-card">
-      <div class="workout-card-header"><span class="slot-chip">{{ i.slot }}</span><span class="tag good">Today</span></div>
+      <div class="workout-card-header"><span class="slot-chip">{{ i.slot }}</span></div>
       <h3>{{ i.exercise }}</h3>
       <div class="workout-detail">
         <div><span>Target</span><b>{{ i.target }}</b></div>
@@ -192,7 +200,7 @@
   </div>
   {% elif view == "progress" %}
   <div class="page-heading">
-    <div><h2>Training progress</h2><p class="muted">Weekly output and recovery trends</p></div>
+    <div><h2>Training progress</h2><p class="muted">Weekly volume and lifts that stopped improving</p></div>
   </div>
   <div class="change-grid">
     <div class="change-card up"><strong>{{ s.totals.sessions }}</strong><span>Sessions logged</span></div>
@@ -243,7 +251,7 @@
       <h2>Next session · week {{ s.next_session.week }}, day {{ s.next_session.day }} · {{ s.next_session.date }}</h2>
       <div class="table-wrap">
       <table>
-        <tr><th>Slot</th><th>Exercise</th><th>Target</th><th>Last time</th><th>Advice</th></tr>
+        <tr><th>Slot</th><th>Exercise</th><th class="num">Target</th><th>Last time</th><th>Advice</th></tr>
         {% for i in s.next_session["items"] %}
         <tr><td class="slot">{{ i.slot }}</td><td class="exercise-name">{{ i.exercise }}</td><td class="num">{{ i.target }}</td><td class="muted">{{ i.last }}</td><td>{{ i.advice }}</td></tr>
         {% endfor %}
@@ -268,7 +276,7 @@
       </div>
     </section>
 
-    <section class="card span-4">
+    <section class="card span-6">
       <h2>Stalled lifts</h2>
       <div class="status-list">
       {% for st in s.stalls %}
@@ -277,7 +285,7 @@
       </div>
     </section>
 
-    <section class="card span-4">
+    <section class="card span-6">
       <h2>New PRs this week</h2>
       <div class="status-list">
       {% for p in s.new_prs_this_week %}

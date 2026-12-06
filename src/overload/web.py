@@ -7,13 +7,11 @@ from __future__ import annotations
 import datetime as dt
 import hmac
 import json
-import os
 from collections import defaultdict
 from pathlib import Path
 
 from fastapi import FastAPI, Form, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
-from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from .config import (
@@ -63,15 +61,11 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None)
         return sorted(({k: r.get(k) for k in keep} for r in rows),
                       key=lambda r: (r["day"], r["exercise"], r["set_no"]))
 
-    frontend_dist = Path(os.environ.get(
-        "FRONTEND_DIST", str(Path(__file__).resolve().parents[2] / "frontend" / "dist")
-    ))
-    frontend_index = frontend_dist / "index.html"
-
-    def legacy_page(request: Request, view: str):
+    def page(request: Request, view: str, msg: str | None = None):
+        """One template, four views, all drawn from the worker's last analysis."""
         raw = storage.get_blob(REPORTS_CONTAINER, "latest.json")
         summary = json.loads(raw) if raw else None
-        context = {"s": summary, "msg": None, "needs_token": needs_token, "view": view}
+        context = {"s": summary, "msg": msg, "needs_token": needs_token, "view": view}
         if summary:
             this_week = [v for v in summary["volume"] if v["week"] == summary["current_week"]]
             per_week: dict[int, float] = defaultdict(float)
@@ -86,37 +80,20 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None)
         return templates.TemplateResponse(request, "dashboard.html", context)
 
     @app.get("/", response_class=HTMLResponse)
-    def dashboard(request: Request):
-        if frontend_index.exists():
-            return HTMLResponse(frontend_index.read_text(encoding="utf-8"))
-        return legacy_page(request, "overview")
+    def overview(request: Request, msg: str | None = None):
+        return page(request, "overview", msg)
 
     @app.get("/next-session", response_class=HTMLResponse)
-    def legacy_next_session(request: Request):
-        if frontend_index.exists():
-            return HTMLResponse(frontend_index.read_text(encoding="utf-8"))
-        return legacy_page(request, "next")
+    def next_session(request: Request):
+        return page(request, "next")
 
     @app.get("/progress", response_class=HTMLResponse)
-    def legacy_progress(request: Request):
-        if frontend_index.exists():
-            return HTMLResponse(frontend_index.read_text(encoding="utf-8"))
-        return legacy_page(request, "progress")
+    def progress(request: Request):
+        return page(request, "progress")
 
     @app.get("/records", response_class=HTMLResponse)
-    def legacy_records(request: Request):
-        if frontend_index.exists():
-            return HTMLResponse(frontend_index.read_text(encoding="utf-8"))
-        return legacy_page(request, "records")
-
-    @app.get("/api/dashboard")
-    def dashboard_data():
-        raw = storage.get_blob(REPORTS_CONTAINER, "latest.json")
-        return json.loads(raw) if raw else {"status": "no_data"}
-
-    frontend_assets = frontend_dist / "assets"
-    if frontend_assets.exists():
-        app.mount("/assets", StaticFiles(directory=frontend_assets), name="frontend-assets")
+    def records(request: Request):
+        return page(request, "records")
 
     @app.post("/sync")
     def request_sync(token: str = Form("")):
@@ -127,12 +104,5 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None)
         storage.send_message("sync")
         log.info("sync requested")
         return RedirectResponse("/?msg=Sync+requested:+refresh+in+a+minute", status_code=303)
-
-    @app.get("/{path:path}", response_class=HTMLResponse, include_in_schema=False)
-    def spa_fallback(path: str):
-        index = frontend_dist / "index.html"
-        if index.exists():
-            return HTMLResponse(index.read_text(encoding="utf-8"))
-        raise HTTPException(status_code=404, detail="Frontend not built")
 
     return app
