@@ -61,11 +61,13 @@
            box-shadow:0 6px 16px rgba(239,106,53,.18); transition:.15s ease; }
   button:hover { background:var(--accent-dark); transform:translateY(-1px); }
   .flash { background:var(--card); border:1px solid var(--line); border-left:4px solid var(--accent); border-radius:12px; padding:12px 14px; margin-bottom:16px; }
-  .live { display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; color:#fff; background:#586174;
+  .live { display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; color:#fff; background:#2563eb;
           border-radius:14px; padding:16px 20px; margin-bottom:16px; font-size:16px; box-shadow:0 8px 24px rgba(31,42,55,.08); }
   .live small { opacity:.85; font-size:13px; align-self:center; }
-  .live-blue { background:#2563eb; } .live-green { background:#15803d; } .live-orange { background:#c2410c; }
+  .live-green { background:#15803d; } .live-orange { background:#c2410c; }
   .live-red { background:#b91c1c; } .live-purple { background:#7e22ce; }
+  .live-yellow { background:#a16207; } .live-pink { background:#be185d; } .live-teal { background:#0f766e; }
+  .live-grey { background:#586174; } .live-black { background:#111827; }
   .warning-card { margin-bottom:16px; border-left:4px solid var(--warn); }
   .warning-card p { margin:5px 0; }
   .status-list { display:grid; gap:10px; }
@@ -157,9 +159,9 @@
   {% if msg %}<div class="flash">{{ msg }}</div>{% endif %}
 
   {% if s and s.live %}
-  <div class="live live-{{ s.live.colour or 'none' }}">
-    <span>{{ s.live.message or "Live tab: type a message in cell B2" }}</span>
-    <small>from the Live tab · picked up {{ s.live.changed_at[:16].replace("T", " ") }} UTC</small>
+  <div class="live live-{{ s.live.colour or 'blue' }}">
+    <span>{{ s.live.message or "Type a message in cell B2 of the Dashboard Settings tab" }}</span>
+    <small>set from the Google Sheet · picked up {{ s.live.changed_at[:16].replace("T", " ") }} UTC</small>
   </div>
   {% endif %}
 

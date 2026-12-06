@@ -68,10 +68,11 @@ report, and as warnings in Application Insights.
   `weight_kg` is always the load **added**. `setting` holds machine or bench settings
   (for example `bench -3`). `notes` is for you; the app ignores it. Half-typed rows are skipped.
 - **Program**: the 8-week × 3-day plan. It gives each session's target sets, reps and weight.
-- **Live** (optional): a playground to watch an edit travel from the sheet to the website.
-  Cell `B1` is a colour picked from a dropdown (`blue`, `green`, `orange`, `red`, `purple`) and
-  cell `B2` a short message. The dashboard shows the message on a banner of that colour, with the
-  time the sync first saw it.
+- **Dashboard Settings** (optional): edits the banner of the dashboard from the sheet. Cell `B1`
+  is its colour (`blue`, `green`, `orange`, `red`, `purple`, `yellow`, `pink`, `teal`, `grey` or
+  `black`) and cell `B2` its message. The banner also shows when the sync first saw the change.
+  If the colour is empty or mistyped, the banner stays blue, and a typo is listed in the
+  "Data checks" box. The old tab name, `Live`, still works.
 - **Exercises**: muscle group and `load_type` for each exercise:
   - `external`: `weight_kg` is the whole load (bars, dumbbells, machines)
   - `bodyweight`: load = bodyweight + `weight_kg` (dips with a belt, hyperextension holding a plate)
