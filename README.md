@@ -116,7 +116,7 @@ no secrets in the code or the repository. Dates and times are in French time (`T
 | `BODYWEIGHT_KG` | `75` | Added to `weight_kg` for bodyweight exercises |
 | `SHEET_URL` | | Local development: published `.xlsx` link of the Google Sheet (in Azure: secret `sheet-url`) |
 | `ADMIN_TOKEN` | | Local development: protects the Sync button (in Azure: secret `admin-token`, always required) |
-| `APPLICATIONINSIGHTS_CONNECTION_STRING` | | Sends logs, requests and exceptions to Application Insights |
+| `APPLICATIONINSIGHTS_CONNECTION_STRING` | | Sends logs and exceptions to Application Insights |
 
 ## Run locally
 
