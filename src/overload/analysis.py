@@ -16,6 +16,7 @@ import datetime as dt
 from collections import defaultdict
 from dataclasses import dataclass, field
 
+from .config import TIMEZONE, local_time
 from .parsing import SetEntry, Target, Workbook
 
 STALL_WEEKS = 3                  # weeks without a new best before a lift counts as stalled
@@ -211,7 +212,7 @@ def summarize(wb: Workbook, program_start: dt.date, today: dt.date, bodyweight_k
     prs = personal_records(wb.sets, wb.muscles, loads)
     volume = weekly_volume(wb.sets, wb.muscles, loads)
     return {
-        "generated_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
+        "generated_at": dt.datetime.now(TIMEZONE).isoformat(timespec="seconds"),
         "program_start": program_start.isoformat(),
         "current_week": week_now,
         "totals": {
@@ -234,7 +235,7 @@ def weekly_report_markdown(summary: dict) -> str:
     """The weekly report file kept in Blob storage next to latest.json."""
     week = summary["current_week"]
     lines = [f"# Overload Coach: week {week} report", "",
-             f"Generated {summary['generated_at']} · program started {summary['program_start']}", "",
+             f"Generated {local_time(summary['generated_at'])} · program started {summary['program_start']}", "",
              f"- Sessions logged: {summary['totals']['sessions']}",
              f"- Sets this week: {summary['totals']['sets_this_week']}", "", "## New PRs this week"]
     lines += [f"- {p['exercise']}: {p['best_set']}" + (f" (e1RM {p['e1rm_kg']:g} kg)" if p["e1rm_kg"] else "")

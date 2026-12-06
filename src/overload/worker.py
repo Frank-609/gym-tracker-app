@@ -26,6 +26,7 @@ from .config import (
     REPORTS_CONTAINER,
     SETS_TABLE,
     SHEET_URL_SECRET,
+    TIMEZONE,
     Settings,
     get_secret,
     load_settings,
@@ -78,7 +79,8 @@ def download_sheet(url: str) -> bytes:
 def process(data: bytes, settings: Settings, storage: Storage, today: dt.date | None = None) -> dict:
     """Parse, analyse and store one version of the workbook."""
     wb = read_workbook(data)
-    summary = analysis.summarize(wb, settings.program_start, today or dt.date.today(), settings.bodyweight_kg)
+    today = today or dt.datetime.now(TIMEZONE).date()
+    summary = analysis.summarize(wb, settings.program_start, today, settings.bodyweight_kg)
 
     by_week: dict[str, list[dict]] = defaultdict(list)
     for s in wb.sets:
@@ -113,7 +115,7 @@ def sync(settings: Settings, storage: Storage, today: dt.date | None = None) -> 
     if not sheet_url:
         raise RuntimeError(f"The sheet link is not configured (SHEET_URL, or Key Vault secret {SHEET_URL_SECRET})")
     data = download_sheet(sheet_url)
-    storage.put_blob(RAW_CONTAINER, f"{dt.datetime.now(dt.UTC):%Y/%m/%d/%H%M%S}.xlsx", data)
+    storage.put_blob(RAW_CONTAINER, f"{dt.datetime.now(TIMEZONE):%Y/%m/%d/%H%M%S}.xlsx", data)
     return process(data, settings, storage, today)
 
 
