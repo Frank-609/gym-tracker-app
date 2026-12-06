@@ -6,8 +6,11 @@ phone at the gym. Overload Coach pulls that sheet on a schedule (or when you pre
 muscle group, and tells you what to lift next session, using the program's rule:
 *if the last set beats the target by 2+ reps, make it harder next time*.
 
-This repository holds the **application**. The Azure infrastructure (Terraform)
-is in the separate infrastructure repository.
+The website is at https://app-gym-tracker-prod-uor6.azurewebsites.net (online until
+9 December 2026).
+
+This repository holds the **application**. The Azure infrastructure (Terraform) and the
+project report are in [gym-tracker-infra](https://github.com/Frank-609/gym-tracker-infra).
 
 ## How it works
 
@@ -79,8 +82,9 @@ report, and as warnings in Application Insights.
   - `reps`: progress counted in reps (decline leg raises)
 
 The sample is a real 8-week program from 2025, **replayed with shifted dates**
-(week 1 = Tuesday 2026-10-13, sessions on Tue/Wed/Thu) so that week 7 is the current
-week and week 8 is logged live.
+(week 1 = Tuesday 2026-10-13, sessions on Tue/Wed/Thu) so that week 8 falls in the last
+week of the project. In this file weeks 1 to 7 are logged and week 8 is only planned. We
+logged week 8 in the Google Sheet on 6 December 2026.
 
 ## Connecting the Google Sheet
 
