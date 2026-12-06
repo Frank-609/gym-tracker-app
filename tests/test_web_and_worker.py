@@ -34,30 +34,7 @@ def test_data_freshness(with_sheet, storage):
 
 
 def test_dashboard_before_first_sync(settings, storage):
-    page = TestClient(create_app(settings, storage)).get("/")
-    assert page.status_code == 200
-    assert "<title>GYM TRACKER</title>" in page.text or "No data yet" in page.text
-
-
-def test_dashboard_pages(with_sheet, storage):
-    worker.sync(with_sheet, storage, today=TODAY)
-    client = TestClient(create_app(with_sheet, storage))
-    assert client.get("/").status_code == 200
-    assert client.get("/next-session").status_code == 200
-    assert client.get("/progress").status_code == 200
-    assert client.get("/records").status_code == 200
-
-
-def test_frontend_dist_serves_spa_routes_and_assets(settings, storage, tmp_path, monkeypatch):
-    assets = tmp_path / "assets"
-    assets.mkdir()
-    (tmp_path / "index.html").write_text("<html>frontend</html>")
-    (assets / "app.js").write_text("window.app = true")
-    monkeypatch.setenv("FRONTEND_DIST", str(tmp_path))
-
-    client = TestClient(create_app(settings, storage))
-    assert client.get("/history").text == "<html>frontend</html>"
-    assert client.get("/assets/app.js").text == "window.app = true"
+    assert "No data yet" in TestClient(create_app(settings, storage)).get("/").text
 
 
 def test_sync_button_queue_worker_dashboard(with_sheet, storage):
@@ -66,8 +43,7 @@ def test_sync_button_queue_worker_dashboard(with_sheet, storage):
     assert worker.drain(with_sheet, storage, TODAY)
 
     page = client.get("/").text
-    assert "<title>GYM TRACKER</title>" in page or "Next session" in page
-    assert client.get("/api/dashboard").status_code == 200
+    assert "Next session" in page and "Bench" in page and "BW + 5 kg" in page
     assert len(client.get("/api/sets", params={"week": 3}).json()) == 3
     assert storage.get_blob(REPORTS_CONTAINER, "weekly/week-03.md")
     assert list((storage.root / RAW_CONTAINER).rglob("*.xlsx"))  # raw snapshot kept
@@ -183,4 +159,23 @@ def test_live_tab_change_time_is_kept_until_the_value_changes(settings, storage)
     assert changed["colour"] == "red"
     assert json.loads(storage.get_blob(REPORTS_CONTAINER, "latest.json"))["live"] == changed
     page = TestClient(create_app(settings, storage)).get("/").text
-    assert "<title>GYM TRACKER</title>" in page or "hi" in page
+    assert 'class="live live-red"' in page and "hi" in page
+
+
+def test_each_page_shows_the_synced_data(with_sheet, storage):
+    client = TestClient(create_app(with_sheet, storage))
+    for path in ("/", "/next-session", "/progress", "/records"):
+        assert "No data yet" in client.get(path).text
+    worker.sync(with_sheet, storage, today=TODAY)
+    next_page = client.get("/next-session").text
+    assert "Week 4, day 1" in next_page and "go up to 65 kg" in next_page
+    progress = client.get("/progress").text
+    assert "Weekly tonnage" in progress and "Chest" in progress
+    assert "62.5 kg × 10" in client.get("/records").text
+    assert "Sync requested" in client.get("/", params={"msg": "Sync requested"}).text
+
+
+def test_next_session_page_when_the_program_is_finished(settings, storage):
+    program = {1: [("A1", "Bench", 1, 8, 60)]}
+    worker.process(make_workbook([[day(1), 1, 1, "Bench", 1, 8, 60]], program), settings, storage, today=TODAY)
+    assert "No session planned" in TestClient(create_app(settings, storage)).get("/next-session").text

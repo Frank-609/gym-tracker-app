@@ -32,6 +32,7 @@ web app; the worker runs the same image with `python -m overload.worker sync` or
 | Endpoint | Purpose |
 |---|---|
 | `GET /` | Dashboard: next session with targets and advice, PRs, stalled lifts, volume |
+| `GET /next-session`, `/progress`, `/records` | The same data, one topic per page |
 | `GET /health` | Liveness probe (App Service health check, availability alert) |
 | `GET /health/data` | Time of the last successful sync; answers 503 when it is over an hour old (stale data alert) |
 | `GET /api/sets?week=7` | Sets logged in one week, from Table storage |
