@@ -95,7 +95,7 @@ def process(data: bytes, settings: Settings, storage: Storage, today: dt.date | 
         unchanged = old and (old["colour"], old["message"]) == (live["colour"], live["message"])
         live["changed_at"] = old["changed_at"] if unchanged else summary["generated_at"]
         if not unchanged:
-            log.info("live tab changed: colour=%s message=%r", live["colour"], live["message"])
+            log.info("dashboard settings changed: colour=%s message=%r", live["colour"], live["message"])
 
     week = summary["current_week"]
     storage.put_blob(REPORTS_CONTAINER, "latest.json", json.dumps(summary, indent=1).encode(), "application/json")

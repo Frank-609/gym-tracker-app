@@ -4,7 +4,7 @@ Tabs:
   * Log      : one row per working set performed: what the gym session produced
   * Program  : the 8-week × 3-day plan; gives each session's targets
   * Exercises: exercise -> muscle group and load type
-  * Live     : optional playground: a colour and a message shown on the dashboard
+  * Dashboard Settings: optional, the colour and the message of the dashboard banner
 
 weight_kg is always the load *added*. For bodyweight exercises 0 means bodyweight
 only and 10 means a 10 kg belt or plate on top of it.
@@ -36,9 +36,10 @@ PROGRAM_COLUMNS = {  # day -> (slot, exercise, working sets, reps, weight)
 PROGRAM_FIRST_ROW, PROGRAM_WEEK_ROWS = 3, 18
 
 
-# Optional "Live" tab: a playground to see an edit travel from the sheet to the website.
-# B1 = a colour from this list (a dropdown in the sheet), B2 = a short message.
-LIVE_COLOURS = ("blue", "green", "orange", "red", "purple")
+# Optional tab that edits the dashboard banner from the sheet: B1 = a colour, B2 = a short message.
+# An empty or unknown colour falls back to the first one. "Live" is the old name of the tab.
+SETTINGS_TABS = ("Dashboard Settings", "Live")
+LIVE_COLOURS = ("blue", "green", "orange", "red", "purple", "yellow", "pink", "teal", "grey", "black")
 LIVE_MESSAGE_MAX = 140
 
 
@@ -72,7 +73,7 @@ class Target:
 
 @dataclass(frozen=True)
 class Live:
-    colour: str | None  # one of LIVE_COLOURS, or None
+    colour: str  # one of LIVE_COLOURS
     message: str
 
 
@@ -189,10 +190,11 @@ def _read_exercises(ws) -> tuple[dict[str, str], dict[str, str]]:
 
 
 def _read_live(ws, warnings: list[str]) -> Live:
-    colour = str(ws["B1"].value or "").strip().lower() or None
-    if colour and colour not in LIVE_COLOURS:
-        warnings.append(f"Live tab: colour '{colour}' is not one of {', '.join(LIVE_COLOURS)}.")
-        colour = None
+    colour = str(ws["B1"].value or "").strip().lower() or LIVE_COLOURS[0]
+    if colour not in LIVE_COLOURS:
+        warnings.append(f"{ws.title} tab: colour '{colour}' is not one of {', '.join(LIVE_COLOURS)}. "
+                        f"Using {LIVE_COLOURS[0]}.")
+        colour = LIVE_COLOURS[0]
     return Live(colour, str(ws["B2"].value or "").strip()[:LIVE_MESSAGE_MAX])
 
 
@@ -213,11 +215,12 @@ def read_workbook(data: bytes) -> Workbook:
     unknown = sorted({s.exercise for s in sets} - set(muscles))
     if muscles and unknown:
         warnings.append(f"Not on the Exercises tab (counted as 'Other', load 'external'): {', '.join(unknown)}.")
+    settings_tab = next((name for name in SETTINGS_TABS if name in wb.sheetnames), None)
     return Workbook(
         sets=sets,
         targets=_read_program(wb["Program"]) if "Program" in wb.sheetnames else [],
         muscles=muscles,
         load_types=load_types,
         warnings=warnings,
-        live=_read_live(wb["Live"], warnings) if "Live" in wb.sheetnames else None,
+        live=_read_live(wb[settings_tab], warnings) if settings_tab else None,
     )

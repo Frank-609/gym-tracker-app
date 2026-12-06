@@ -138,7 +138,7 @@ def test_html_instead_of_xlsx_gives_a_clear_error(monkeypatch):
         worker.download_sheet("https://docs.google.com/spreadsheets/d/e/x/pub?output=xlsx")
 
 
-def test_live_tab_change_time_is_kept_until_the_value_changes(settings, storage):
+def test_banner_change_time_is_kept_until_the_value_changes(settings, storage):
     import io
     import json
 
@@ -146,7 +146,7 @@ def test_live_tab_change_time_is_kept_until_the_value_changes(settings, storage)
 
     def sheet(colour, message):
         wb = openpyxl.load_workbook(io.BytesIO(make_workbook([[day(1), 1, 1, "Bench", 1, 8, 60]])))
-        ws = wb.create_sheet("Live")
+        ws = wb.create_sheet("Dashboard Settings")
         ws["B1"], ws["B2"] = colour, message
         buf = io.BytesIO()
         wb.save(buf)
@@ -160,6 +160,9 @@ def test_live_tab_change_time_is_kept_until_the_value_changes(settings, storage)
     assert json.loads(storage.get_blob(REPORTS_CONTAINER, "latest.json"))["live"] == changed
     page = TestClient(create_app(settings, storage)).get("/").text
     assert 'class="live live-red"' in page and "hi" in page
+    worker.process(sheet("gren", "hi"), settings, storage, today=TODAY)
+    page = TestClient(create_app(settings, storage)).get("/").text
+    assert 'class="live live-blue"' in page and "colour &#39;gren&#39; is not one of" in page
 
 
 def test_each_page_shows_the_synced_data(with_sheet, storage):
