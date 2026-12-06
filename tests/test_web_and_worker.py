@@ -165,6 +165,20 @@ def test_banner_change_time_is_kept_until_the_value_changes(settings, storage):
     assert 'class="live live-blue"' in page and "colour &#39;gren&#39; is not one of" in page
 
 
+def test_times_are_shown_in_french_time():
+    assert config.local_time("2026-12-06T17:30:00+00:00") == "2026-12-06 18:30 (French time)"
+    assert config.local_time("2026-07-14T22:30:00+00:00") == "2026-07-15 00:30 (French time)"  # summer time
+
+
+def test_pages_and_weekly_report_use_french_time(with_sheet, storage):
+    summary = worker.sync(with_sheet, storage, today=TODAY)
+    shown = config.local_time(summary["generated_at"])
+    page = TestClient(create_app(with_sheet, storage)).get("/").text
+    assert f"updated {shown}" in page and "UTC" not in page
+    report = storage.get_blob(REPORTS_CONTAINER, f"weekly/week-{summary['current_week']:02d}.md").decode()
+    assert f"Generated {shown}" in report
+
+
 def test_each_page_shows_the_synced_data(with_sheet, storage):
     client = TestClient(create_app(with_sheet, storage))
     for path in ("/", "/next-session", "/progress", "/records"):

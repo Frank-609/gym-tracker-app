@@ -138,7 +138,7 @@
       <div class="brand-mark" aria-hidden="true">OC</div>
       <div>
         <h1>Overload Coach</h1>
-        {% if s %}<div class="muted meta">Week {{ s.current_week }} · program started {{ s.program_start }} · updated {{ s.generated_at[:16].replace("T", " ") }} UTC</div>{% endif %}
+        {% if s %}<div class="muted meta">Week {{ s.current_week }} · program started {{ s.program_start }} · updated {{ s.generated_at|local_time }}</div>{% endif %}
       </div>
     </div>
     <div class="actions">
@@ -161,7 +161,7 @@
   {% if s and s.live %}
   <div class="live live-{{ s.live.colour or 'blue' }}">
     <span>{{ s.live.message or "Type a message in cell B2 of the Dashboard Settings tab" }}</span>
-    <small>set from the Google Sheet · picked up {{ s.live.changed_at[:16].replace("T", " ") }} UTC</small>
+    <small>set from the Google Sheet · picked up {{ s.live.changed_at|local_time }}</small>
   </div>
   {% endif %}
 

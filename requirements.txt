@@ -9,3 +9,4 @@ azure-storage-blob==12.26.*
 azure-storage-queue==12.13.*
 azure-data-tables==12.7.*
 azure-monitor-opentelemetry==1.8.*
+tzdata==2026.*
