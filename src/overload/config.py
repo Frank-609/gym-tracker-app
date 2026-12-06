@@ -2,7 +2,7 @@
 
 Every setting comes from an environment variable (12-factor III). Logs go to
 stdout (12-factor XI) and, when the Application Insights connection string is
-set, are exported there too together with request traces and exceptions.
+set, are exported there too together with exceptions.
 """
 
 from __future__ import annotations
