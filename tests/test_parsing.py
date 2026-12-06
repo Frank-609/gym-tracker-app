@@ -80,9 +80,8 @@ def test_real_sample_workbook():
     assert all(s.weight_kg >= 0 for s in wb.sets)  # weight_kg = added load, never negative
     assert {s.weight_kg for s in wb.sets if s.exercise == "Dips"} == {5, 10}
     assert {t.weight_kg for t in wb.targets if t.exercise == "Pec deck" and t.week == 6} == {59}  # typo 66 fixed
-    # beating the target by 2 reps on the last set (week 3) moved pec deck one step up in week 4
-    assert [s.reps for s in wb.sets if s.exercise == "Pec deck" and s.week == 3] == [11, 11, 13]
-    assert {s.weight_kg for s in wb.sets if s.exercise == "Pec deck" and s.week == 4} == {61.5}
+    targets = {(t.week, t.day, t.exercise): (t.reps, t.weight_kg) for t in wb.targets}
+    assert all((s.reps, s.weight_kg) == targets[s.week, s.day, s.exercise] for s in wb.sets)  # Log and Program agree
     assert wb.warnings == []  # the 96 planned week-8 rows (no reps yet) are skipped silently
 
 
