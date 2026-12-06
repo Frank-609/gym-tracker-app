@@ -2,7 +2,7 @@
 # image with the command `python -m overload.worker sync` or `... drain`.
 FROM python:3.13-slim
 
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PORT=8000
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PORT=8000 TZ=Europe/Paris
 
 WORKDIR /app
 # Dependencies get their own layer, so a code change rebuilds in seconds instead of
