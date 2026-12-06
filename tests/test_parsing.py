@@ -113,16 +113,19 @@ def test_missing_program_and_exercises_tabs_are_reported():
     assert any("no Program tab" in w for w in wb.warnings) and any("no Exercises tab" in w for w in wb.warnings)
 
 
-def test_live_tab():
-    def live(colour, message):
+def test_dashboard_settings_tab():
+    def live(colour, message, tab="Dashboard Settings"):
         def edit(wb):
-            ws = wb.create_sheet("Live")
+            ws = wb.create_sheet(tab)
             ws["A1"], ws["B1"], ws["A2"], ws["B2"] = "colour", colour, "message", message
         return edit
     row = [[day(1), 1, 1, "Bench", 1, 8, 60]]
     assert read_workbook(make_workbook(row)).live is None  # the tab is optional
-    ok = read_workbook(_with(row, live("Blue ", "hello from the gym")))
-    assert (ok.live.colour, ok.live.message, ok.warnings) == ("blue", "hello from the gym", [])
+    ok = read_workbook(_with(row, live("Green ", "hello from the gym")))
+    assert (ok.live.colour, ok.live.message, ok.warnings) == ("green", "hello from the gym", [])
+    assert read_workbook(_with(row, live("red", "hi", tab="Live"))).live.colour == "red"  # old tab name
+    empty = read_workbook(_with(row, live(None, "hi")))
+    assert (empty.live.colour, empty.warnings) == ("blue", [])
     bad = read_workbook(_with(row, live("<script>", "x" * 500)))
-    assert bad.live.colour is None and len(bad.live.message) == 140
-    assert "Live tab: colour '<script>' is not one of" in bad.warnings[0]
+    assert bad.live.colour == "blue" and len(bad.live.message) == 140
+    assert "Dashboard Settings tab: colour '<script>' is not one of" in bad.warnings[0]
