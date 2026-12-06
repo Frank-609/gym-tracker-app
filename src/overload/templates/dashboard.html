@@ -50,7 +50,7 @@
   .bar em { font-style:normal; color:var(--muted); font-variant-numeric:tabular-nums; }
   .cols { display:flex; align-items:end; gap:7px; height:150px; padding-top:8px; }
   .cols div { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:end; height:100%; font-size:11px; color:var(--muted); }
-  .cols i { display:block; width:100%; max-width:38px; background:linear-gradient(180deg,var(--accent),var(--accent-dark)); border-radius:6px 6px 2px 2px; }
+  .cols i { flex:none; display:block; width:100%; max-width:38px; background:linear-gradient(180deg,var(--accent),var(--accent-dark)); border-radius:6px 6px 2px 2px; }
   .tag { display:inline-block; padding:3px 8px; border-radius:99px; font-size:11px; font-weight:700; }
   .tag.good { background:var(--good-soft); } .tag.warn { background:var(--warn-soft); }
   .good { color:var(--good); } .warn { color:var(--warn); }
@@ -211,7 +211,7 @@
     <section class="card span-7">
       <h2>Weekly tonnage (kg)</h2>
       <div class="cols">
-        {% for week, t in tonnage %}<div title="{{ t|round|int }} kg"><i style="height:{{ (t / max_tonnage * 100)|round(1) }}%"></i>W{{ week }}</div>{% endfor %}
+        {% for week, t in tonnage %}<div title="{{ t|round|int }} kg"><i style="height:calc((100% - 20px) * {{ (t / max_tonnage)|round(3) }})"></i>W{{ week }}</div>{% endfor %}
       </div>
     </section>
     <section class="card span-5">
@@ -271,7 +271,7 @@
       <h2>Weekly tonnage (kg)</h2>
       <div class="cols">
         {% for week, t in tonnage %}
-        <div title="{{ t|round|int }} kg"><i style="height:{{ (t / max_tonnage * 100)|round(1) }}%"></i>W{{ week }}</div>
+        <div title="{{ t|round|int }} kg"><i style="height:calc((100% - 20px) * {{ (t / max_tonnage)|round(3) }})"></i>W{{ week }}</div>
         {% endfor %}
       </div>
     </section>
