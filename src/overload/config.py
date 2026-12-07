@@ -97,5 +97,5 @@ def setup_logging(service: str) -> logging.Logger:
         os.environ.setdefault("OTEL_SERVICE_NAME", f"overload-{service}")  # role name in App Insights
         from azure.monitor.opentelemetry import configure_azure_monitor
 
-        configure_azure_monitor(logger_name="overload")
+        configure_azure_monitor(logger_name="overload", sampling_ratio=1.0)  # few visitors: keep every trace
     return logging.getLogger(f"overload.{service}")

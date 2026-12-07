@@ -13,6 +13,8 @@ from pathlib import Path
 from fastapi import FastAPI, Form, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
+from opentelemetry import propagate
+from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 
 from .config import (
     ADMIN_TOKEN_SECRET,
@@ -38,6 +40,8 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None)
     settings = settings or load_settings()
     storage = storage or get_storage(settings)
     app = FastAPI(title="Overload Coach", docs_url=None, redoc_url=None, openapi_url=None)
+    # One trace per request, with its calls to Storage and Key Vault. Azure calls /health every minute: not traced.
+    FastAPIInstrumentor.instrument_app(app, excluded_urls="/health$", exclude_spans=["receive", "send"])
     needs_token = bool(settings.admin_token or settings.key_vault_url)  # in Azure the button is always protected
 
     @app.get("/health")
@@ -106,7 +110,9 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None)
             expected = get_secret(settings, ADMIN_TOKEN_SECRET)
             if not expected or not hmac.compare_digest(token.encode(), expected.encode()):
                 raise HTTPException(status_code=403, detail="Invalid token")
-        storage.send_message("sync")
+        trace = {}
+        propagate.inject(trace)  # the worker continues the trace of this click
+        storage.send_message(trace.get("traceparent", "sync"))
         log.info("sync requested")
         response = RedirectResponse("/", status_code=303)
         response.set_cookie(SYNC_COOKIE, "1", max_age=60, httponly=True, samesite="lax")

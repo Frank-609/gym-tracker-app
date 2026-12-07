@@ -19,6 +19,10 @@ import urllib.request
 from collections import defaultdict
 from pathlib import Path
 
+from opentelemetry import propagate, trace
+from opentelemetry.context import Context
+from opentelemetry.instrumentation.utils import suppress_http_instrumentation
+
 from . import analysis
 from .config import (
     POISON_QUEUE,
@@ -36,6 +40,7 @@ from .parsing import read_workbook
 from .storage import Storage, get_storage, safe_key
 
 log = setup_logging("worker")
+tracer = trace.get_tracer("overload.worker")
 
 MAX_DOWNLOAD_BYTES = 10 * 1024 * 1024
 MAX_ATTEMPTS = 5  # a message that keeps failing is parked so it cannot re-trigger the job forever
@@ -67,7 +72,8 @@ def download_sheet(url: str) -> bytes:
     if not url.startswith("https://"):
         raise ValueError("SHEET_URL must be an https:// link")
     opener = urllib.request.build_opener(_HttpsOnlyRedirects)
-    with opener.open(url, timeout=30) as resp:
+    with (tracer.start_as_current_span("download sheet", kind=trace.SpanKind.CLIENT),
+          suppress_http_instrumentation(), opener.open(url, timeout=30) as resp):
         data = resp.read(MAX_DOWNLOAD_BYTES + 1)
     if len(data) > MAX_DOWNLOAD_BYTES:
         raise ValueError("Sheet is larger than 10 MB")
@@ -110,13 +116,15 @@ def process(data: bytes, settings: Settings, storage: Storage, today: dt.date | 
     return summary
 
 
-def sync(settings: Settings, storage: Storage, today: dt.date | None = None) -> dict:
-    sheet_url = get_secret(settings, SHEET_URL_SECRET)
-    if not sheet_url:
-        raise RuntimeError(f"The sheet link is not configured (SHEET_URL, or Key Vault secret {SHEET_URL_SECRET})")
-    data = download_sheet(sheet_url)
-    storage.put_blob(RAW_CONTAINER, f"{dt.datetime.now(TIMEZONE):%Y/%m/%d/%H%M%S}.xlsx", data)
-    return process(data, settings, storage, today)
+def sync(settings: Settings, storage: Storage, today: dt.date | None = None, parent: Context | None = None) -> dict:
+    """One run is one trace. After "Sync now", it belongs to the trace of the click (parent)."""
+    with tracer.start_as_current_span("sync", context=parent, kind=trace.SpanKind.CONSUMER):
+        sheet_url = get_secret(settings, SHEET_URL_SECRET)
+        if not sheet_url:
+            raise RuntimeError(f"The sheet link is not configured (SHEET_URL, or Key Vault secret {SHEET_URL_SECRET})")
+        data = download_sheet(sheet_url)
+        storage.put_blob(RAW_CONTAINER, f"{dt.datetime.now(TIMEZONE):%Y/%m/%d/%H%M%S}.xlsx", data)
+        return process(data, settings, storage, today)
 
 
 def drain(settings: Settings, storage: Storage, today: dt.date | None = None) -> bool:
@@ -128,15 +136,15 @@ def drain(settings: Settings, storage: Storage, today: dt.date | None = None) ->
             delete()
             log.error("request moved to %s after %d failed attempts", POISON_QUEUE, attempts - 1)
         else:
-            pending.append(delete)
+            pending.append((text, delete))
     if not pending:
         return True
     try:
-        sync(settings, storage, today)
+        sync(settings, storage, today, parent=propagate.extract({"traceparent": pending[0][0]}))
     except Exception:
         log.exception("sync failed; the request stays on the queue and is retried")
         return False
-    for delete in pending:
+    for _, delete in pending:
         delete()
     return True
 
