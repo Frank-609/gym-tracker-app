@@ -128,3 +128,8 @@ def test_dashboard_settings_tab():
     bad = read_workbook(_with(row, live("<script>", "x" * 500)))
     assert bad.live.colour == "blue" and len(bad.live.message) == 140
     assert "Dashboard Settings tab: colour '<script>' is not one of" in bad.warnings[0]
+
+
+def test_a_planned_exercise_can_have_no_weight():
+    data = make_workbook([], program={1: [("A1", "Bench", 3, 8, None)]})
+    assert [(t.exercise, t.weight_kg) for t in read_workbook(data).targets] == [("Bench", None)]
