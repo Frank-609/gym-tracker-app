@@ -68,7 +68,7 @@ class Target:
     exercise: str
     sets: int
     reps: int
-    weight_kg: float
+    weight_kg: float | None  # None: the plan leaves the weight open
 
 
 @dataclass(frozen=True)
@@ -172,7 +172,7 @@ def _read_program(ws) -> list[Target]:
                 slot, exercise = ws.cell(r, c_slot).value, ws.cell(r, c_ex).value
                 sets, reps = to_number(ws.cell(r, c_sets).value), to_number(ws.cell(r, c_reps).value)
                 weight = to_number(ws.cell(r, c_weight).value)
-                if slot and exercise and None not in (sets, reps, weight):
+                if slot and exercise and None not in (sets, reps):
                     targets.append(Target(week, day, str(slot), str(exercise).strip(), int(sets), int(reps), weight))
         week += 1
     return targets

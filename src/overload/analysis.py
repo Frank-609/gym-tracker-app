@@ -147,6 +147,8 @@ def advice(last_sets: list[SetEntry], last_target: Target | None, target: Target
     """The program's rule: if the last set beats the target by 2+ reps, make it harder next time."""
     ex = target.exercise
     if not last_sets:
+        if target.weight_kg is None:
+            return f"No history yet: choose a weight you can lift {target.reps} times."
         return f"No history yet: start at {loads.label(ex, target.weight_kg)}."
     last = max(last_sets, key=lambda s: s.set_no)
     goal = last_target.reps if last_target else target.reps
@@ -159,7 +161,7 @@ def advice(last_sets: list[SetEntry], last_target: Target | None, target: Target
         heavier = last.weight_kg + (2.5 if kind == "bodyweight" else weight_step(last.weight_kg))
         return f"Last set beat the target by {last.reps - goal} reps: go up to {loads.label(ex, heavier)}."
     if last.reps >= goal:
-        if kind != "reps" and target.weight_kg > last.weight_kg:
+        if kind != "reps" and (target.weight_kg or 0) > last.weight_kg:
             return f"Target hit: the program moves you up to {loads.label(ex, target.weight_kg)}."
         if target.reps > goal:
             return f"Target hit: the program now asks for {target.reps} reps at {loads.label(ex, last.weight_kg)}."
@@ -186,7 +188,8 @@ def next_session(wb: Workbook, program_start: dt.date, loads: Loads) -> dict | N
         items.append({
             "slot": t.slot,
             "exercise": t.exercise,
-            "target": f"{t.sets} × {t.reps} @ {loads.label(t.exercise, t.weight_kg)}",
+            "target": f"{t.sets} × {t.reps}" + ("" if t.weight_kg is None else
+                                                f" @ {loads.label(t.exercise, t.weight_kg)}"),
             "last": f"{len(last_sets)} sets, last {loads.describe(last)}" if last else "-",
             "advice": advice(last_sets, targets_by.get((last.week, t.exercise)) if last else None, t, loads),
         })

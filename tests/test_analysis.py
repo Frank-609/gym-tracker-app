@@ -105,3 +105,13 @@ def test_a_skipped_session_is_not_asked_for_again():
     assert analysis.next_session(Workbook(sets, targets), START, LOADS)["week"] == 4
     nothing_after_week_1 = [s for s in sets if s.week == 1]
     assert analysis.next_session(Workbook(nothing_after_week_1, targets), START, LOADS)["week"] == 2
+
+
+def test_planned_week_without_weights_still_gives_advice():
+    from overload.parsing import Workbook
+    sets = [SetEntry(day(1), 1, 1, "Bench", n, reps, 60) for n, reps in ((1, 8), (2, 8), (3, 10))]
+    targets = [Target(1, 1, "A1", "Bench", 3, 8, 60), Target(2, 1, "A1", "Bench", 3, 8, None),
+               Target(2, 1, "A2", "Pec deck", 2, 12, None)]
+    bench, pec_deck = analysis.next_session(Workbook(sets, targets), START, LOADS)["items"]
+    assert bench["target"] == "3 × 8" and bench["advice"].endswith("go up to 62.5 kg.")
+    assert pec_deck["target"] == "2 × 12" and pec_deck["advice"].startswith("No history yet: choose a weight")
