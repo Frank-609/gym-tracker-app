@@ -45,7 +45,7 @@ web app; the worker runs the same image with `python -m overload.worker sync` or
 
 | File | Responsibility |
 |---|---|
-| `src/overload/config.py` | Settings from environment variables, resource names, logging/App Insights |
+| `src/overload/config.py` | Settings from environment variables, resource names, logs and traces in App Insights |
 | `src/overload/parsing.py` | Reads the workbook's Log, Program and Exercises tabs |
 | `src/overload/analysis.py` | PRs, stalls, weekly volume, next-session advice, weekly report |
 | `src/overload/storage.py` | Blob/Queue/Table access (Azure with managed identity, or local files) |
@@ -120,7 +120,7 @@ no secrets in the code or the repository. Dates and times are in French time (`T
 | `BODYWEIGHT_KG` | `75` | Added to `weight_kg` for bodyweight exercises |
 | `SHEET_URL` | | Local development: published `.xlsx` link of the Google Sheet (in Azure: secret `sheet-url`) |
 | `ADMIN_TOKEN` | | Local development: protects the Sync button (in Azure: secret `admin-token`, always required) |
-| `APPLICATIONINSIGHTS_CONNECTION_STRING` | | Sends logs and exceptions to Application Insights |
+| `APPLICATIONINSIGHTS_CONNECTION_STRING` | | Sends logs, exceptions and request traces to Application Insights |
 
 ## Run locally
 
